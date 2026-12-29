@@ -18,6 +18,10 @@ npm run dev
 
 Set the values in `.env.local` before connecting user accounts or requesting AI responses. Never add real secrets to `.env.example` or commit `.env.local`.
 
+## Languages
+
+The interface supports English (default), Georgian, and German. The language selector is available on the dashboard and sign-in screen. The selected language is saved in the browser and, for signed-in users, in Supabase preferences.
+
 ## Supabase
 
 1. Create a Supabase project.
