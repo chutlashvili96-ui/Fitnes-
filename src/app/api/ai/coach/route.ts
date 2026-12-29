@@ -8,7 +8,11 @@ const requestSchema = z.object({
   language: z.enum(["en", "ka", "de"]).optional(),
   conversation_id: z.string().uuid().nullable().optional(),
 });
-const replySchema = z.object({ answer: z.string(), context_used: z.array(z.string()), needs_professional_assessment: z.boolean() });
+const suggestedWorkoutSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  exercises: z.array(z.object({ exercise_id: z.string().uuid(), target_sets: z.number().int().min(1).max(6), target_reps: z.string().min(1).max(24), rest_seconds: z.number().int().min(30).max(300), technique: z.string().max(500) })).min(3).max(10),
+});
+const replySchema = z.object({ answer: z.string(), context_used: z.array(z.string()), needs_professional_assessment: z.boolean(), suggested_workout: z.object({ available: z.boolean(), title: z.string(), exercises: z.array(z.object({ exercise_id: z.string(), target_sets: z.number(), target_reps: z.string(), rest_seconds: z.number(), technique: z.string() })) }) });
 
 export async function GET(request: Request) {
   try {
@@ -51,13 +55,15 @@ export async function POST(request: Request) {
     const { data: profile, error: profileError } = await supabase.from("profiles").select("display_name,age,sex,height_cm,current_weight_kg,target_weight_kg,goal,experience,activity_level,training_days,training_location,equipment,injuries,limitations").eq("id", user.id).maybeSingle();
     if (profileError) throw profileError;
     const today = new Date().toISOString().slice(0, 10);
-    const [workoutResult, mealResult, progressResult, waterResult, preferenceResult, recoveryResult] = await Promise.all([
+    const [workoutResult, mealResult, progressResult, waterResult, preferenceResult, recoveryResult, planResult, libraryResult] = await Promise.all([
       supabase.from("workout_sessions").select("started_at,completed_at,workouts(title),workout_sets(set_number,reps,weight_kg,completed_at)").eq("user_id", user.id).order("started_at", { ascending: false }).limit(12),
       supabase.from("meals").select("name,eaten_at,meal_items(food_name,quantity_g,calories,protein_g,carbs_g,fat_g,is_estimate)").eq("user_id", user.id).gte("eaten_at", `${today}T00:00:00.000Z`).order("eaten_at", { ascending: false }).limit(20),
       supabase.from("progress_entries").select("measured_at,weight_kg,waist_cm,chest_cm,hips_cm").eq("user_id", user.id).order("measured_at", { ascending: false }).limit(12),
       supabase.from("water_logs").select("amount_ml").eq("user_id", user.id).eq("logged_on", today),
       supabase.from("user_preferences").select("dietary_preferences,allergies,food_restrictions,disliked_foods").eq("user_id", user.id).maybeSingle(),
       supabase.from("recovery_logs").select("logged_on,fatigue,soreness,sleep_hours,pain_reported,notes").eq("user_id", user.id).order("logged_on", { ascending: false }).limit(7),
+      supabase.from("workouts").select("id,title,scheduled_for,workout_exercises(id,exercise_id,exercise_name,target_sets,target_reps,rest_seconds)").eq("user_id", user.id).order("scheduled_for", { ascending: true, nullsFirst: false }).limit(12),
+      supabase.from("exercises").select("id,name,description,muscle_groups,equipment,difficulty").or(`user_id.is.null,user_id.eq.${user.id}`).limit(300),
     ]);
     const recentWorkouts = workoutResult.data ?? [];
     const recentMeals = mealResult.data ?? [];
@@ -66,7 +72,9 @@ export async function POST(request: Request) {
     const foodPreferences = preferenceResult.data ?? null;
     const recovery = recoveryResult.data ?? [];
     const recoverySchemaMissing = recoveryResult.error && /recovery_logs|schema cache/i.test(recoveryResult.error.message);
-    if (workoutResult.error || mealResult.error || progressResult.error || waterResult.error || preferenceResult.error || (recoveryResult.error && !recoverySchemaMissing)) throw new Error("Could not load saved user context.");
+    const currentWorkouts = planResult.data ?? [];
+    const exerciseLibrary = libraryResult.data ?? [];
+    if (workoutResult.error || mealResult.error || progressResult.error || waterResult.error || preferenceResult.error || planResult.error || libraryResult.error || (recoveryResult.error && !recoverySchemaMissing)) throw new Error("Could not load saved user context.");
     let estimatedTargets: { calories: number; protein_g: number; carbs_g: number; fat_g: number } | null = null;
     if (profile && Number(profile.age) >= 18 && Number(profile.current_weight_kg) > 0 && Number(profile.height_cm) > 0 && (profile.sex === "female" || profile.sex === "male")) {
       const weight = Number(profile.current_weight_kg);
@@ -94,20 +102,23 @@ export async function POST(request: Request) {
     if (userMessageError) throw userMessageError;
 
     const language = parsed.data.language ?? preferences?.language ?? "en";
-    const prompt = `You are FORM AI, a careful fitness and nutrition coach. Reply in language code ${language}. Use only the user profile and recent records supplied below. Never invent workouts, meals, or progress. Distinguish saved records from estimates, and say when data is missing. Analyze nutrition balance, protein sufficiency, workout consistency, logged set loads, and weight/measurement trends when the data supports it. Use the supplied estimated daily targets for remaining-calorie or macro suggestions and label them estimates. Do not diagnose, prescribe treatment, or advise training through injury. If safety is uncertain, recommend qualified professional assessment. Keep advice practical, concise, and specific.\nProfile (user-entered): ${JSON.stringify(profile ?? {})}\nEstimated daily nutrition targets: ${JSON.stringify(estimatedTargets)}\nFood preferences and allergies (user-entered): ${JSON.stringify(foodPreferences)}\nRecent completed workout sessions and logged sets: ${JSON.stringify(recentWorkouts)}\nToday’s saved meal records (estimate flags are authoritative): ${JSON.stringify(recentMeals)}\nRecent saved body measurements: ${JSON.stringify(progress)}\nRecent user-reported recovery check-ins: ${JSON.stringify(recovery)}. If a check-in reports pain, do not recommend aggravating training; suggest rest or professional assessment when appropriate. Treat fatigue, soreness, and sleep as user reports, not medical measurements.\nToday’s saved water intake in ml: ${waterConsumedMl}\nPrior conversation messages, oldest first: ${JSON.stringify([...(history ?? []).reverse(), { role: "user", content: parsed.data.message }])}\nCurrent user message: ${parsed.data.message}`;
+    const prompt = `You are FORM AI, a careful fitness and nutrition coach. Reply in language code ${language}. Use only the user profile and recent records supplied below. Never invent workouts, meals, or progress. Distinguish saved records from estimates, and say when data is missing. Analyze nutrition balance, protein sufficiency, workout consistency, logged set loads, and weight/measurement trends when the data supports it. Use the supplied estimated daily targets for remaining-calorie or macro suggestions and label them estimates. Do not diagnose, prescribe treatment, or advise training through injury. If safety is uncertain, recommend qualified professional assessment. Keep advice practical, concise, and specific.\nProfile (user-entered): ${JSON.stringify(profile ?? {})}\nEstimated daily nutrition targets: ${JSON.stringify(estimatedTargets)}\nFood preferences and allergies (user-entered): ${JSON.stringify(foodPreferences)}\nRecent completed workout sessions and logged sets: ${JSON.stringify(recentWorkouts)}\nCurrent saved workouts: ${JSON.stringify(currentWorkouts)}\nExercise IDs that may be used in a suggested workout: ${JSON.stringify(exerciseLibrary)}\nToday’s saved meal records (estimate flags are authoritative): ${JSON.stringify(recentMeals)}\nRecent saved body measurements: ${JSON.stringify(progress)}\nRecent user-reported recovery check-ins: ${JSON.stringify(recovery)}. If a check-in reports pain, do not recommend aggravating training; suggest rest or professional assessment when appropriate. Treat fatigue, soreness, and sleep as user reports, not medical measurements.\nToday’s saved water intake in ml: ${waterConsumedMl}\nPrior conversation messages, oldest first: ${JSON.stringify([...(history ?? []).reverse(), { role: "user", content: parsed.data.message }])}\nCurrent user message: ${parsed.data.message}\nSet suggested_workout.available true only when the user asks to create, adjust, replace, or plan a workout and you can ground the recommendation in supplied exercise IDs. Use only those IDs, 3–10 exercises. Otherwise return available false, an empty title, and an empty exercises array. A suggestion is a draft the user must explicitly save.`;
     const result = await generateStructured<z.infer<typeof replySchema>>(prompt, {
       type: Type.OBJECT,
-      properties: { answer: { type: Type.STRING }, context_used: { type: Type.ARRAY, items: { type: Type.STRING } }, needs_professional_assessment: { type: Type.BOOLEAN } },
-      required: ["answer", "context_used", "needs_professional_assessment"],
+      properties: { answer: { type: Type.STRING }, context_used: { type: Type.ARRAY, items: { type: Type.STRING } }, needs_professional_assessment: { type: Type.BOOLEAN }, suggested_workout: { type: Type.OBJECT, properties: { available: { type: Type.BOOLEAN }, title: { type: Type.STRING }, exercises: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { exercise_id: { type: Type.STRING }, target_sets: { type: Type.INTEGER }, target_reps: { type: Type.STRING }, rest_seconds: { type: Type.INTEGER }, technique: { type: Type.STRING } }, required: ["exercise_id", "target_sets", "target_reps", "rest_seconds", "technique"] } } }, required: ["available", "title", "exercises"] } },
+      required: ["answer", "context_used", "needs_professional_assessment", "suggested_workout"],
     });
     const checked = replySchema.safeParse(result);
     if (!checked.success) return Response.json({ error: "The coach response could not be validated. Please try again." }, { status: 502 });
+    const allowedExerciseIds = new Set(exerciseLibrary.map((exercise) => exercise.id));
+    const candidateWorkout = checked.data.suggested_workout.available ? suggestedWorkoutSchema.safeParse({ title: checked.data.suggested_workout.title, exercises: checked.data.suggested_workout.exercises }) : null;
+    const suggestedWorkout = candidateWorkout?.success && candidateWorkout.data.exercises.every((exercise) => allowedExerciseIds.has(exercise.exercise_id)) ? candidateWorkout.data : null;
     const { data: assistantMessage, error: assistantError } = await supabase.from("ai_messages").insert({
       user_id: user.id, conversation_id: conversationId, role: "assistant", content: checked.data.answer, context_labels: checked.data.context_used,
     }).select("id,role,content,context_labels,created_at").single();
     if (assistantError) throw assistantError;
     await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId).eq("user_id", user.id);
-    return Response.json({ conversation_id: conversationId, message: assistantMessage, needs_professional_assessment: checked.data.needs_professional_assessment });
+    return Response.json({ conversation_id: conversationId, message: assistantMessage, needs_professional_assessment: checked.data.needs_professional_assessment, suggested_workout: suggestedWorkout ? { ...suggestedWorkout, exercises: suggestedWorkout.exercises.map((exercise) => ({ ...exercise, exercise_name: exerciseLibrary.find((item) => item.id === exercise.exercise_id)?.name })) } : null });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Coach request failed.";
     const status = /not configured/i.test(message) ? 503 : 500;
