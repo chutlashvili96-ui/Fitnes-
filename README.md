@@ -31,7 +31,7 @@ For adult profiles with height, weight, and a supported sex value, BMR uses Miff
 
 1. Create a Supabase project.
 2. Copy the project URL and anon key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Apply `supabase/migrations/202612290001_initial_schema.sql` using the Supabase SQL editor or Supabase CLI. It uses `IF NOT EXISTS` and owner-scoped policies so it can be rerun without deleting existing profile rows. It adds workout, food, water, progress, AI, and storage structures.
+3. Apply the migrations in order using the Supabase SQL editor or Supabase CLI: `202612290001_initial_schema.sql`, then `202612290002_recovery_and_effort.sql`. They are additive and safe to rerun; they do not delete existing profile rows. The second migration adds private recovery check-ins and optional effort ratings for logged sets.
 4. Email/password sign-in must be enabled in Supabase Auth. Configure the production site URL and add `https://YOUR-DOMAIN/auth/callback` to the allowed redirect URLs so email confirmation can establish a session.
 5. The migration creates a private `progress-photos` bucket and owner-only database/storage policies. Keep the service role key server-only; this app does not need it for its user-owned requests.
 
@@ -56,4 +56,4 @@ Import the repository into Vercel and set the same environment variables in proj
 
 ## Current scope
 
-The app supports user-created workouts, a categorized exercise library, AI workout drafts using the saved profile and available equipment, session/set logging, rest timing, and history. Existing saved workout plans can still be deleted, but do not yet have an edit-in-place flow. Progress includes weight charting, 7/30-day recorded-weight changes, private photos, and before/after comparison; it does not estimate body fat from photos. The live Supabase project cannot be verified from the repository alone, so confirm the SQL migration and deployment environment variables in the Supabase/Vercel dashboards.
+The app supports user-created workouts, a categorized exercise library, AI workout drafts using saved profile and recovery context, session/set logging, rest timing, previous-session comparisons, cautious overload suggestions after the user reports manageable effort, and history. Recovery check-ins track user-reported fatigue, soreness, sleep, and pain. The AI coach can use those records and avoids recommending training through reported pain. Existing saved workout plans can still be deleted, but do not yet have an edit-in-place flow or an AI apply-changes action. Progress includes weight charting, 7/30-day recorded-weight changes, private photos, and before/after comparison; it does not estimate body fat from photos. The live Supabase project cannot be verified from the repository alone, so run the second migration and confirm environment variables in the Supabase/Vercel dashboards.

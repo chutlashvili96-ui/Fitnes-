@@ -51,19 +51,22 @@ export async function POST(request: Request) {
     const { data: profile, error: profileError } = await supabase.from("profiles").select("display_name,age,sex,height_cm,current_weight_kg,target_weight_kg,goal,experience,activity_level,training_days,training_location,equipment,injuries,limitations").eq("id", user.id).maybeSingle();
     if (profileError) throw profileError;
     const today = new Date().toISOString().slice(0, 10);
-    const [workoutResult, mealResult, progressResult, waterResult, preferenceResult] = await Promise.all([
+    const [workoutResult, mealResult, progressResult, waterResult, preferenceResult, recoveryResult] = await Promise.all([
       supabase.from("workout_sessions").select("started_at,completed_at,workouts(title),workout_sets(set_number,reps,weight_kg,completed_at)").eq("user_id", user.id).order("started_at", { ascending: false }).limit(12),
       supabase.from("meals").select("name,eaten_at,meal_items(food_name,quantity_g,calories,protein_g,carbs_g,fat_g,is_estimate)").eq("user_id", user.id).gte("eaten_at", `${today}T00:00:00.000Z`).order("eaten_at", { ascending: false }).limit(20),
       supabase.from("progress_entries").select("measured_at,weight_kg,waist_cm,chest_cm,hips_cm").eq("user_id", user.id).order("measured_at", { ascending: false }).limit(12),
       supabase.from("water_logs").select("amount_ml").eq("user_id", user.id).eq("logged_on", today),
       supabase.from("user_preferences").select("dietary_preferences,allergies,food_restrictions,disliked_foods").eq("user_id", user.id).maybeSingle(),
+      supabase.from("recovery_logs").select("logged_on,fatigue,soreness,sleep_hours,pain_reported,notes").eq("user_id", user.id).order("logged_on", { ascending: false }).limit(7),
     ]);
     const recentWorkouts = workoutResult.data ?? [];
     const recentMeals = mealResult.data ?? [];
     const progress = progressResult.data ?? [];
     const waterConsumedMl = (waterResult.data ?? []).reduce((sum, row) => sum + Number(row.amount_ml), 0);
     const foodPreferences = preferenceResult.data ?? null;
-    if (workoutResult.error || mealResult.error || progressResult.error || waterResult.error || preferenceResult.error) throw new Error("Could not load saved user context.");
+    const recovery = recoveryResult.data ?? [];
+    const recoverySchemaMissing = recoveryResult.error && /recovery_logs|schema cache/i.test(recoveryResult.error.message);
+    if (workoutResult.error || mealResult.error || progressResult.error || waterResult.error || preferenceResult.error || (recoveryResult.error && !recoverySchemaMissing)) throw new Error("Could not load saved user context.");
     let estimatedTargets: { calories: number; protein_g: number; carbs_g: number; fat_g: number } | null = null;
     if (profile && Number(profile.age) >= 18 && Number(profile.current_weight_kg) > 0 && Number(profile.height_cm) > 0 && (profile.sex === "female" || profile.sex === "male")) {
       const weight = Number(profile.current_weight_kg);
@@ -91,7 +94,7 @@ export async function POST(request: Request) {
     if (userMessageError) throw userMessageError;
 
     const language = parsed.data.language ?? preferences?.language ?? "en";
-    const prompt = `You are FORM AI, a careful fitness and nutrition coach. Reply in language code ${language}. Use only the user profile and recent records supplied below. Never invent workouts, meals, or progress. Distinguish saved records from estimates, and say when data is missing. Analyze nutrition balance, protein sufficiency, workout consistency, logged set loads, and weight/measurement trends when the data supports it. Use the supplied estimated daily targets for remaining-calorie or macro suggestions and label them estimates. Do not diagnose, prescribe treatment, or advise training through injury. If safety is uncertain, recommend qualified professional assessment. Keep advice practical, concise, and specific.\nProfile (user-entered): ${JSON.stringify(profile ?? {})}\nEstimated daily nutrition targets: ${JSON.stringify(estimatedTargets)}\nFood preferences and allergies (user-entered): ${JSON.stringify(foodPreferences)}\nRecent completed workout sessions and logged sets: ${JSON.stringify(recentWorkouts)}\nToday’s saved meal records (estimate flags are authoritative): ${JSON.stringify(recentMeals)}\nRecent saved body measurements: ${JSON.stringify(progress)}\nToday’s saved water intake in ml: ${waterConsumedMl}\nPrior conversation messages, oldest first: ${JSON.stringify([...(history ?? []).reverse(), { role: "user", content: parsed.data.message }])}\nCurrent user message: ${parsed.data.message}`;
+    const prompt = `You are FORM AI, a careful fitness and nutrition coach. Reply in language code ${language}. Use only the user profile and recent records supplied below. Never invent workouts, meals, or progress. Distinguish saved records from estimates, and say when data is missing. Analyze nutrition balance, protein sufficiency, workout consistency, logged set loads, and weight/measurement trends when the data supports it. Use the supplied estimated daily targets for remaining-calorie or macro suggestions and label them estimates. Do not diagnose, prescribe treatment, or advise training through injury. If safety is uncertain, recommend qualified professional assessment. Keep advice practical, concise, and specific.\nProfile (user-entered): ${JSON.stringify(profile ?? {})}\nEstimated daily nutrition targets: ${JSON.stringify(estimatedTargets)}\nFood preferences and allergies (user-entered): ${JSON.stringify(foodPreferences)}\nRecent completed workout sessions and logged sets: ${JSON.stringify(recentWorkouts)}\nToday’s saved meal records (estimate flags are authoritative): ${JSON.stringify(recentMeals)}\nRecent saved body measurements: ${JSON.stringify(progress)}\nRecent user-reported recovery check-ins: ${JSON.stringify(recovery)}. If a check-in reports pain, do not recommend aggravating training; suggest rest or professional assessment when appropriate. Treat fatigue, soreness, and sleep as user reports, not medical measurements.\nToday’s saved water intake in ml: ${waterConsumedMl}\nPrior conversation messages, oldest first: ${JSON.stringify([...(history ?? []).reverse(), { role: "user", content: parsed.data.message }])}\nCurrent user message: ${parsed.data.message}`;
     const result = await generateStructured<z.infer<typeof replySchema>>(prompt, {
       type: Type.OBJECT,
       properties: { answer: { type: Type.STRING }, context_used: { type: Type.ARRAY, items: { type: Type.STRING } }, needs_professional_assessment: { type: Type.BOOLEAN } },

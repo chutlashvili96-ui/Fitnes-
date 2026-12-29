@@ -2,12 +2,13 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Activity, CalendarDays, CheckCircle2, Dumbbell, LoaderCircle, Plus, TimerReset, Trash2 } from "lucide-react";
+import { RecoveryCheckIn } from "@/components/sections/recovery-checkin";
 
 type Exercise = { id: string; exercise_name: string; target_sets: number; target_reps: string; rest_seconds: number; technique: string | null; sort_order: number };
 type Workout = { id: string; title: string; scheduled_for: string | null; notes: string | null; workout_exercises: Exercise[] };
 type ExerciseDraft = { exercise_id: string; exercise_name: string; target_sets: string; target_reps: string; rest_seconds: string; technique: string };
 type LibraryExercise = { id: string; name: string; description: string | null; muscle_groups: string[]; equipment: string[]; difficulty: string | null };
-type LoggedSet = { id: string; workout_exercise_id: string; set_number: number; reps: number | null; weight_kg: number | null; completed_at: string | null };
+type LoggedSet = { id: string; workout_exercise_id: string; set_number: number; reps: number | null; weight_kg: number | null; effort_rating: number | null; completed_at: string | null };
 type Session = { id: string; workout_id: string; started_at: string; completed_at: string | null; workout_sets: LoggedSet[] };
 type SessionHistory = Session & { workouts: { title: string } | null };
 
@@ -63,10 +64,10 @@ export function WorkoutSection({ t }: { t: (key: string) => string }) {
     catch (cause) { setError(cause instanceof Error ? cause.message : t("workout.startError")); }
     finally { setBusy(false); }
   }
-  async function logSet(exercise: Exercise, reps: number, weight: number | null) {
+  async function logSet(exercise: Exercise, reps: number, weight: number | null, effortRating: number | null) {
     if (!activeSession) return;
     const setNumber = (activeSession.workout_sets ?? []).filter((set) => set.workout_exercise_id === exercise.id).length + 1;
-    const response = await fetch("/api/workout-sessions/sets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session_id: activeSession.id, workout_exercise_id: exercise.id, set_number: setNumber, reps, weight_kg: weight }) });
+    const response = await fetch("/api/workout-sessions/sets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session_id: activeSession.id, workout_exercise_id: exercise.id, set_number: setNumber, reps, weight_kg: weight, effort_rating: effortRating }) });
     const data = await response.json(); if (!response.ok) { setError(data.error || t("workout.setError")); return; }
     setActiveSession((current) => current ? { ...current, workout_sets: [...current.workout_sets, data.set] } : current);
   }
@@ -87,7 +88,8 @@ export function WorkoutSection({ t }: { t: (key: string) => string }) {
   }
 
   return <div className="records-layout">
-    {activeSession && workouts.find((workout) => workout.id === activeSession.workout_id) && <div className="active-session-wrap"><ActiveSession session={activeSession} workout={workouts.find((workout) => workout.id === activeSession.workout_id)!} logSet={logSet} finish={finishSession} busy={busy} t={t}/></div>}
+    <div className="active-session-wrap"><RecoveryCheckIn t={t}/></div>
+    {activeSession && workouts.find((workout) => workout.id === activeSession.workout_id) && <div className="active-session-wrap"><ActiveSession session={activeSession} workout={workouts.find((workout) => workout.id === activeSession.workout_id)!} previousSession={history.find((item) => item.workout_id === activeSession.workout_id) ?? null} logSet={logSet} finish={finishSession} busy={busy} t={t}/></div>}
     <section className="records-main"><div className="records-heading"><div><div className="feature-label"><Dumbbell size={15}/>{t("workout.label")}</div><h2>{t("workout.listTitle")}</h2><p>{t("workout.listBody")}</p></div></div>
       {error && <p className="form-error workout-error">{error}</p>}{loading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : workouts.length === 0 ? <div className="record-empty"><div className="empty-symbol"><CalendarDays size={19}/></div><strong>{t("workout.emptyTitle")}</strong><p>{t("workout.emptyBody")}</p></div> : <div className="record-list">{workouts.map((workout) => <article className="record-card" key={workout.id}><div className="record-card-head"><div><span className="record-date">{workout.scheduled_for ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${workout.scheduled_for}T12:00:00`)) : t("workout.noDate")}</span><h3>{workout.title}</h3></div><div className="record-actions"><button className="secondary-button" disabled={busy || Boolean(activeSession)} onClick={() => void start(workout.id)}><Activity size={13}/>{t("workout.start")}</button><button className="record-delete" onClick={() => void remove(workout.id)} aria-label={t("common.delete")}><Trash2 size={15}/></button></div></div><div className="exercise-list">{(workout.workout_exercises ?? []).sort((a,b) => a.sort_order-b.sort_order).map((exercise) => <div key={exercise.id} className="exercise-line"><Dumbbell size={14}/><span><b>{exercise.exercise_name}</b><small>{exercise.target_sets} × {exercise.target_reps} · {exercise.rest_seconds}s {t("workout.rest")}</small></span></div>)}</div>{workout.notes && <p className="record-notes">{workout.notes}</p>}</article>)}</div>}
       {history.length > 0 && <><div className="records-heading compact-heading"><div><h2>{t("workout.history")}</h2></div></div><div className="record-list">{history.map((session) => <article className="record-card session-history" key={session.id}><div className="record-card-head"><div><span className="record-date">{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.started_at))}</span><h3>{session.workouts?.title ?? t("workout.session")}</h3></div><span>{session.workout_sets.length} {t("workout.setsLogged")}</span></div></article>)}</div></>}
@@ -96,8 +98,8 @@ export function WorkoutSection({ t }: { t: (key: string) => string }) {
   </div>;
 }
 
-function ActiveSession({ session, workout, logSet, finish, busy, t }: { session: Session; workout: Workout; logSet: (exercise: Exercise, reps: number, weight: number | null) => Promise<void>; finish: () => Promise<void>; busy: boolean; t: (key: string) => string }) {
-  const [reps, setReps] = useState<Record<string, string>>({}); const [weights, setWeights] = useState<Record<string, string>>({});
+function ActiveSession({ session, workout, previousSession, logSet, finish, busy, t }: { session: Session; workout: Workout; previousSession: SessionHistory | null; logSet: (exercise: Exercise, reps: number, weight: number | null, effortRating: number | null) => Promise<void>; finish: () => Promise<void>; busy: boolean; t: (key: string) => string }) {
+  const [reps, setReps] = useState<Record<string, string>>({}); const [weights, setWeights] = useState<Record<string, string>>({}); const [efforts, setEfforts] = useState<Record<string, string>>({});
   const [restUntil, setRestUntil] = useState<number | null>(null); const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!restUntil) return; const timer = window.setInterval(() => setNow(Date.now()), 250); return () => window.clearInterval(timer); }, [restUntil]);
   const restLeft = restUntil ? Math.max(0, Math.ceil((restUntil - now) / 1000)) : 0;
@@ -106,8 +108,12 @@ function ActiveSession({ session, workout, logSet, finish, busy, t }: { session:
     {restLeft > 0 && <div className="rest-timer"><TimerReset size={17}/><span>{t("workout.restTimer")}</span><strong>{Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, "0")}</strong><button onClick={() => setRestUntil(null)}>{t("workout.skipRest")}</button></div>}
     <div className="session-exercises">{exercises.map((exercise) => {
       const completed = session.workout_sets.filter((set) => set.workout_exercise_id === exercise.id);
+      const previousSets = previousSession?.workout_sets.filter((set) => set.workout_exercise_id === exercise.id) ?? [];
+      const targetReps = Number((exercise.target_reps.match(/\d+/g) ?? []).at(-1) ?? 0);
+      const progressedSafely = previousSets.length >= exercise.target_sets && previousSets.slice(0, exercise.target_sets).every((set) => set.reps !== null && set.reps >= targetReps && set.weight_kg !== null && set.effort_rating !== null && set.effort_rating <= 7);
+      const suggestedWeight = progressedSafely ? Math.round(((Math.max(...previousSets.slice(0, exercise.target_sets).map((set) => set.weight_kg ?? 0)) + 2.5) / 2.5)) * 2.5 : null;
       const repsValue = reps[exercise.id] ?? String(Number.parseInt(exercise.target_reps, 10) || 8);
-      return <article className="session-exercise" key={exercise.id}><div><strong>{exercise.exercise_name}</strong><span>{completed.length}/{exercise.target_sets} {t("workout.sets")} · {exercise.target_reps} {t("workout.reps")}</span></div><div className="session-controls"><label>{t("workout.reps")}<input type="number" min="0" max="100" value={repsValue} onChange={(event) => setReps((current) => ({ ...current, [exercise.id]: event.target.value }))}/></label><label>{t("workout.weightKg")}<input type="number" min="0" max="1000" step="0.5" value={weights[exercise.id] ?? ""} onChange={(event) => setWeights((current) => ({ ...current, [exercise.id]: event.target.value }))}/></label><button className="secondary-button" disabled={completed.length >= exercise.target_sets || busy} onClick={async () => { await logSet(exercise, Number(repsValue), weights[exercise.id] ? Number(weights[exercise.id]) : null); setRestUntil(Date.now() + Math.max(0, exercise.rest_seconds) * 1000); }}>{t("workout.logSet")} {completed.length + 1}</button></div>{completed.length > 0 && <div className="set-history">{completed.map((set) => <span key={set.id}>#{set.set_number} · {set.reps ?? "—"} {t("workout.reps")} · {set.weight_kg ?? "—"} kg</span>)}</div>}</article>;
+      return <article className="session-exercise" key={exercise.id}><div><strong>{exercise.exercise_name}</strong><span>{completed.length}/{exercise.target_sets} {t("workout.sets")} · {exercise.target_reps} {t("workout.reps")}</span></div>{previousSets.length > 0 && <p className="previous-performance">{t("workout.previousPerformance")}: {previousSets.map((set) => `${set.reps ?? "—"} × ${set.weight_kg ?? "—"} kg`).join(" · ")}</p>}{suggestedWeight !== null && <p className="overload-hint">{t("workout.progressionHint")} <b>{suggestedWeight} kg</b></p>}<div className="session-controls"><label>{t("workout.reps")}<input type="number" min="0" max="100" value={repsValue} onChange={(event) => setReps((current) => ({ ...current, [exercise.id]: event.target.value }))}/></label><label>{t("workout.weightKg")}<input type="number" min="0" max="1000" step="0.5" value={weights[exercise.id] ?? (previousSets.at(-1)?.weight_kg == null ? "" : String(previousSets.at(-1)?.weight_kg))} onChange={(event) => setWeights((current) => ({ ...current, [exercise.id]: event.target.value }))}/></label><label>{t("workout.effort")}<select value={efforts[exercise.id] ?? ""} onChange={(event) => setEfforts((current) => ({ ...current, [exercise.id]: event.target.value }))}><option value="">—</option>{Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}/10</option>)}</select></label><button className="secondary-button" disabled={completed.length >= exercise.target_sets || busy} onClick={async () => { await logSet(exercise, Number(repsValue), weights[exercise.id] ? Number(weights[exercise.id]) : null, efforts[exercise.id] ? Number(efforts[exercise.id]) : null); setRestUntil(Date.now() + Math.max(0, exercise.rest_seconds) * 1000); }}>{t("workout.logSet")} {completed.length + 1}</button></div>{completed.length > 0 && <div className="set-history">{completed.map((set) => <span key={set.id}>#{set.set_number} · {set.reps ?? "—"} {t("workout.reps")} · {set.weight_kg ?? "—"} kg</span>)}</div>}</article>;
     })}</div>
   </section>;
 }
