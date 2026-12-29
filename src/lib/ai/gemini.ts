@@ -1,0 +1,31 @@
+import { GoogleGenAI } from "@google/genai";
+
+const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+
+export async function generateStructured<T>(prompt: string, schema: object): Promise<T> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("Gemini is not configured. Add GEMINI_API_KEY on the server.");
+  const ai = new GoogleGenAI({ apiKey });
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: { responseMimeType: "application/json", responseSchema: schema },
+      });
+      if (!response.text) throw new Error("Gemini returned an empty response.");
+      return JSON.parse(response.text) as T;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0 && isRetryable(error)) await new Promise((resolve) => setTimeout(resolve, 500));
+      else break;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Gemini request failed.");
+}
+
+function isRetryable(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /429|500|502|503|504|timeout|temporar/i.test(message);
+}
