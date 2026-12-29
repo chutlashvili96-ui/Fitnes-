@@ -56,6 +56,10 @@ const authMessages: Record<Language, Record<string, string>> = {
     "onboard.signInNeeded": "Sign in before saving your profile.",
     "onboard.databaseSetup": "The Supabase database migration has not been applied yet. Ask the project owner to run the migration in Supabase.",
     "onboard.supabaseSetup": "Supabase is not connected. Add the Supabase URL and anon key to Vercel settings.",
+    "onboard.checkingSession": "Checking your account…",
+    "onboard.loginGateTitle": "First, create an account or sign in.",
+    "onboard.loginGateBody": "Your email and password belong on the secure account screen. After you sign in, this personal profile form will open.",
+    "onboard.loginGateButton": "Continue to account sign-in",
   },
   ka: {
     "login.notConfigured": "ანგარიშის სისტემა ჯერ არ არის დაკავშირებული. პროექტის მფლობელმა Vercel-ში Supabase-ის პარამეტრები უნდა დაამატოს.",
@@ -67,6 +71,10 @@ const authMessages: Record<Language, Record<string, string>> = {
     "onboard.signInNeeded": "პროფილის შენახვამდე შედი ანგარიშში.",
     "onboard.databaseSetup": "Supabase-ის მონაცემთა ბაზის migration ჯერ არ გაშვებულა. პროექტის მფლობელმა migration Supabase-ში უნდა გაუშვას.",
     "onboard.supabaseSetup": "Supabase დაკავშირებული არ არის. Vercel-ის პარამეტრებში დაამატე Supabase-ის URL და anon key.",
+    "onboard.checkingSession": "ანგარიშს ვამოწმებთ…",
+    "onboard.loginGateTitle": "ჯერ შექმენი ანგარიში ან შედი.",
+    "onboard.loginGateBody": "ელფოსტა და პაროლი უსაფრთხო ანგარიშის გვერდზე შეიყვანე. შესვლის შემდეგ პროფილის ფორმა გაიხსნება.",
+    "onboard.loginGateButton": "ანგარიშზე გადასვლა",
   },
   de: {
     "login.notConfigured": "Der Kontozugang ist noch nicht verbunden. Bitte die Supabase-Einstellungen in Vercel ergänzen.",
@@ -78,6 +86,10 @@ const authMessages: Record<Language, Record<string, string>> = {
     "onboard.signInNeeded": "Melde dich an, bevor du dein Profil speicherst.",
     "onboard.databaseSetup": "Die Supabase-Datenbankmigration wurde noch nicht ausgeführt. Bitte den Projektinhaber, sie in Supabase anzuwenden.",
     "onboard.supabaseSetup": "Supabase ist nicht verbunden. Ergänze die Supabase-URL und den anon key in den Vercel-Einstellungen.",
+    "onboard.checkingSession": "Konto wird geprüft …",
+    "onboard.loginGateTitle": "Erstelle zuerst ein Konto oder melde dich an.",
+    "onboard.loginGateBody": "E-Mail und Passwort gibst du auf der sicheren Kontoseite ein. Nach der Anmeldung öffnet sich dein Profilformular.",
+    "onboard.loginGateButton": "Zur Anmeldung",
   },
 };
 

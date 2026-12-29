@@ -24,10 +24,12 @@ export default function LoginPage() {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     try {
       const supabase = createSupabaseBrowserClient();
+      const requestedNext = new URLSearchParams(location.search).get("next") ?? "/";
+      const next = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
       if (mode === "signup") {
-        const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback?next=/onboarding` } });
+        const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next === "/" ? "/onboarding" : next)}` } });
         if (authError) throw authError;
-        if (data.session) { location.assign("/onboarding"); return; }
+        if (data.session) { location.assign(next === "/" ? "/onboarding" : next); return; }
         setMessage(t("login.confirm"));
       } else if (mode === "reset") {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/login` });
@@ -36,7 +38,7 @@ export default function LoginPage() {
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
         if (authError) throw authError;
-        location.assign("/");
+        location.assign(next);
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "";

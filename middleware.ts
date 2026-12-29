@@ -21,6 +21,7 @@ export async function middleware(request: NextRequest) {
   if (!user && request.nextUrl.pathname !== "/login" && request.nextUrl.pathname !== "/auth/callback") {
     const destination = request.nextUrl.clone();
     destination.pathname = "/login";
+    destination.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(destination);
   }
   return response;
