@@ -59,9 +59,12 @@ export async function GET() {
     const { data: profile, error } = await supabase.from("profiles").select("id, display_name, age, sex, height_cm, current_weight_kg, target_weight_kg, goal, experience, training_days, training_location, equipment, injuries, limitations, updated_at").eq("id", user.id).maybeSingle();
     if (error) throw error;
     if (!profile) return Response.json({ code: "profile_missing" }, { status: 404 });
+    const { data: latestProgress, error: progressError } = await supabase.from("progress_entries").select("weight_kg").eq("user_id", user.id).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle();
+    if (progressError) throw progressError;
+    const activeProfile = latestProgress?.weight_kg ? { ...profile, current_weight_kg: latestProgress.weight_kg } : profile;
     const { data: preferences, error: preferencesError } = await supabase.from("user_preferences").select("language, dietary_preferences, allergies, food_restrictions, disliked_foods, meals_per_day, ai_data_consent_at").eq("user_id", user.id).maybeSingle();
     if (preferencesError) throw preferencesError;
-    return Response.json({ profile, preferences, nutrition: calculateNutrition(profile) });
+    return Response.json({ profile: activeProfile, preferences, nutrition: calculateNutrition(activeProfile) });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
     if (/not configured/i.test(message)) return Response.json({ code: "supabase_not_configured" }, { status: 503 });
