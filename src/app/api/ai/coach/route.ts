@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Type } from "@google/genai";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { generateStructured } from "@/lib/ai/gemini";
 
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     if (error) throw error;
     const result = await generateStructured<z.infer<typeof replySchema>>(
       `You are FORM AI, a careful fitness and nutrition coach. Respond in ${payload.language}. Use only the supplied profile and message. Never invent user history or records. Treat values as user-provided profile data, not verified medical facts. Do not diagnose, prescribe treatment, or advise training through injury. If safety is uncertain, recommend qualified professional assessment. Keep advice practical and clearly qualify estimates.\nProfile JSON: ${JSON.stringify(profile ?? {})}\nUser message: ${payload.message}`,
-      { type: "OBJECT", properties: { answer: { type: "STRING" }, context_used: { type: "ARRAY", items: { type: "STRING" } }, needs_professional_assessment: { type: "BOOLEAN" } }, required: ["answer", "context_used", "needs_professional_assessment"] },
+      { type: Type.OBJECT, properties: { answer: { type: Type.STRING }, context_used: { type: Type.ARRAY, items: { type: Type.STRING } }, needs_professional_assessment: { type: Type.BOOLEAN } }, required: ["answer", "context_used", "needs_professional_assessment"] },
     );
     const checked = replySchema.safeParse(result);
     if (!checked.success) return Response.json({ error: "The coach response could not be validated. Please try again." }, { status: 502 });
