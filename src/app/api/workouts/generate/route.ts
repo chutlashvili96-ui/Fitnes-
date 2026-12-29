@@ -42,6 +42,8 @@ export async function POST() {
     return Response.json({ workout: { title: parsed.data.title, exercises: parsed.data.exercises.map((exercise) => ({ ...exercise, exercise_name: exercisesById.get(exercise.exercise_id)?.name })) }, estimate_note: "Review this AI generated draft for comfort and safety before saving or performing it." });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
-    return Response.json({ error: /not configured/i.test(message) ? message : "Workout generation is temporarily unavailable." }, { status: /not configured/i.test(message) ? 503 : 502 });
+    if (/not configured/i.test(message)) return Response.json({ error: message }, { status: 503 });
+    if (/503|unavailable|overloaded|temporar/i.test(message)) return Response.json({ code: "ai_temporarily_unavailable", error: "The AI service is temporarily busy. Please try again in a minute." }, { status: 503, headers: { "Retry-After": "30" } });
+    return Response.json({ error: "Workout generation is temporarily unavailable." }, { status: 502 });
   }
 }

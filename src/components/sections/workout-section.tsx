@@ -80,7 +80,7 @@ export function WorkoutSection({ t }: { t: (key: string) => string }) {
     setGenerating(true); setError("");
     try {
       const response = await fetch("/api/workouts/generate", { method: "POST" }); const data = await response.json();
-      if (!response.ok) throw new Error(data.code === "ai_consent_required" ? t("workout.consentRequired") : data.code === "profile_missing" ? t("workout.profileRequired") : data.error || t("workout.generateError"));
+      if (!response.ok) throw new Error(data.code === "ai_consent_required" ? t("workout.consentRequired") : data.code === "profile_missing" ? t("workout.profileRequired") : data.code === "ai_temporarily_unavailable" ? t("workout.aiBusy") : data.error || t("workout.generateError"));
       setTitle(data.workout.title); setDate(""); setRows(data.workout.exercises.map((exercise: ExerciseDraft) => ({ exercise_id: exercise.exercise_id, exercise_name: exercise.exercise_name, target_sets: String(exercise.target_sets), target_reps: exercise.target_reps, rest_seconds: String(exercise.rest_seconds), technique: exercise.technique })));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t("workout.generateError")); }
     finally { setGenerating(false); }

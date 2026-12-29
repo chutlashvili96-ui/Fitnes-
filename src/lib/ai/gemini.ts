@@ -7,7 +7,8 @@ export async function generateStructured<T>(prompt: string, schema: Schema, imag
   if (!apiKey) throw new Error("Gemini is not configured. Add GEMINI_API_KEY on the server.");
   const ai = new GoogleGenAI({ apiKey });
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const maxAttempts = 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       const response = await ai.models.generateContent({
         model,
@@ -18,8 +19,10 @@ export async function generateStructured<T>(prompt: string, schema: Schema, imag
       return JSON.parse(response.text) as T;
     } catch (error) {
       lastError = error;
-      if (attempt === 0 && isRetryable(error)) await new Promise((resolve) => setTimeout(resolve, 500));
-      else break;
+      if (attempt + 1 < maxAttempts && isRetryable(error)) {
+        const backoffMs = 800 * 2 ** attempt + Math.floor(Math.random() * 250);
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      } else break;
     }
   }
   throw lastError instanceof Error ? lastError : new Error("Gemini request failed.");

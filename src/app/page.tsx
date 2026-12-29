@@ -120,6 +120,11 @@ export default function HomePage() {
           <footer className="footer"><span>FORM AI <i>·</i> {t("app.footer")}</span></footer>
         </div>
       </section>
+      <nav className="mobile-bottom-nav" aria-label={t("app.mobileNavigation")}>
+        {nav.map(({ name, key, icon: Icon }) => <button key={name} type="button" className={active === name ? "mobile-nav-item selected" : "mobile-nav-item"} onClick={() => setActive(name)} aria-current={active === name ? "page" : undefined}>
+          <Icon size={19} strokeWidth={1.9}/><span>{t(key)}</span>
+        </button>)}
+      </nav>
     </main>
   );
 }
