@@ -1,9 +1,18 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { usdaPortion } from "@/lib/usda";
 
 type Nutrient = { nutrientNumber?: string; nutrientName?: string; value?: number; unitName?: string };
 type FdcFood = { fdcId: number; description: string; dataType?: string; brandOwner?: string; servingSize?: number; servingSizeUnit?: string; foodNutrients?: Nutrient[] };
 
 export async function GET(request: Request) {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return Response.json({ error: "Sign in to search foods." }, { status: 401 });
+  } catch {
+    return Response.json({ error: "FoodData Central search is temporarily unavailable." }, { status: 503 });
+  }
   const query = z.string().trim().min(2).max(100).safeParse(new URL(request.url).searchParams.get("q"));
   if (!query.success) return Response.json({ error: "Enter at least two characters." }, { status: 400 });
   const apiKey = process.env.USDA_FDC_API_KEY;
@@ -21,8 +30,10 @@ export async function GET(request: Request) {
       const find = (number: string, names: string[]) => nutrients.find((item) => item.nutrientNumber === number || names.some((name) => item.nutrientName?.toLowerCase().includes(name)))?.value ?? 0;
       return {
         fdc_id: food.fdcId, name: food.description, data_type: food.dataType ?? "FoodData Central",
-        brand: food.brandOwner ?? null, serving_g: food.servingSize ?? null, serving_unit: food.servingSizeUnit ?? null,
-        calories: find("208", ["energy"]), protein_g: find("203", ["protein"]), fat_g: find("204", ["total lipid", "fat"]), carbs_g: find("205", ["carbohydrate"]),
+        brand: food.brandOwner ?? null, serving_unit: food.servingSizeUnit ?? null,
+        ...usdaPortion(food.servingSize, food.servingSizeUnit, {
+          calories: find("208", ["energy"]), protein_g: find("203", ["protein"]), fat_g: find("204", ["total lipid", "fat"]), carbs_g: find("205", ["carbohydrate"]),
+        }),
         source: "USDA FoodData Central",
       };
     });

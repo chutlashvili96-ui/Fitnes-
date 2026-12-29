@@ -7,6 +7,7 @@ const requestSchema = z.object({
   message: z.string().trim().min(1).max(3000),
   language: z.enum(["en", "ka", "de"]).optional(),
   conversation_id: z.string().uuid().nullable().optional(),
+  day: z.object({ date: z.string().date(), from: z.string().datetime(), to: z.string().datetime() }).optional(),
 });
 const suggestedWorkoutSchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -54,10 +55,13 @@ export async function POST(request: Request) {
 
     const { data: profile, error: profileError } = await supabase.from("profiles").select("display_name,age,sex,height_cm,current_weight_kg,target_weight_kg,goal,experience,activity_level,training_days,training_location,equipment,injuries,limitations").eq("id", user.id).maybeSingle();
     if (profileError) throw profileError;
-    const today = new Date().toISOString().slice(0, 10);
+    // The browser sends its local day; UTC is only a fallback.
+    const today = parsed.data.day?.date ?? new Date().toISOString().slice(0, 10);
+    const dayFrom = parsed.data.day?.from ?? `${today}T00:00:00.000Z`;
+    const dayTo = parsed.data.day?.to ?? new Date(Date.parse(dayFrom) + 86400000).toISOString();
     const [workoutResult, mealResult, progressResult, waterResult, preferenceResult, recoveryResult, planResult, libraryResult] = await Promise.all([
       supabase.from("workout_sessions").select("started_at,completed_at,workouts(title),workout_sets(set_number,reps,weight_kg,completed_at)").eq("user_id", user.id).order("started_at", { ascending: false }).limit(12),
-      supabase.from("meals").select("name,eaten_at,meal_items(food_name,quantity_g,calories,protein_g,carbs_g,fat_g,is_estimate)").eq("user_id", user.id).gte("eaten_at", `${today}T00:00:00.000Z`).order("eaten_at", { ascending: false }).limit(20),
+      supabase.from("meals").select("name,eaten_at,meal_items(food_name,quantity_g,calories,protein_g,carbs_g,fat_g,is_estimate)").eq("user_id", user.id).gte("eaten_at", dayFrom).lt("eaten_at", dayTo).order("eaten_at", { ascending: false }).limit(20),
       supabase.from("progress_entries").select("measured_at,weight_kg,waist_cm,chest_cm,hips_cm").eq("user_id", user.id).order("measured_at", { ascending: false }).limit(12),
       supabase.from("water_logs").select("amount_ml").eq("user_id", user.id).eq("logged_on", today),
       supabase.from("user_preferences").select("dietary_preferences,allergies,food_restrictions,disliked_foods").eq("user_id", user.id).maybeSingle(),

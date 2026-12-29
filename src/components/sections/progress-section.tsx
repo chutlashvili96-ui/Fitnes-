@@ -14,7 +14,7 @@ type Measure = typeof measures[number];
 
 export function ProgressSection({ t }: { t: (key: string) => string }) {
   const [entries, setEntries] = useState<Entry[]>([]); const [photos, setPhotos] = useState<ProgressPhoto[]>([]); const [values, setValues] = useState<Record<Measure, string>>({ weight_kg: "", chest_cm: "", waist_cm: "", hips_cm: "", arms_cm: "", thighs_cm: "" });
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10)); const [notes, setNotes] = useState("");
+  const [date, setDate] = useState(localDateString()); const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [chartRange, setChartRange] = useState<"week" | "month" | "year" | "all">("year");
   const [pendingDelete, setPendingDelete] = useState<{ id: string; type: "entry" | "photo"; message: string } | null>(null);
@@ -44,11 +44,11 @@ export function ProgressSection({ t }: { t: (key: string) => string }) {
   const rangeStart = rangeDays === null ? null : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - rangeDays + 1);
   const visibleChart = rangeStart ? chart.filter((entry) => entry.measured_at >= localDateString(rangeStart)) : chart;
   const latestInRange = (daysBack: number, daysForward: number) => {
-    const today = new Date(); const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysBack).toISOString().slice(0, 10); const to = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysForward).toISOString().slice(0, 10);
+    const today = new Date(); const from = localDateString(new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysBack)); const to = localDateString(new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysForward));
     return [...entries].reverse().find((entry) => entry.weight_kg !== null && entry.measured_at >= from && entry.measured_at <= to)?.weight_kg ?? null;
   };
   const currentWeekWeight = latestInRange(7, 0); const priorWeekWeight = latestInRange(14, 7);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const thirtyDaysAgo = localDateString(new Date(Date.now() - 30 * 86400000));
   const monthEntries = chart.filter((entry) => entry.measured_at >= thirtyDaysAgo);
   const currentMonthStartWeight = monthEntries[0]?.weight_kg ?? null; const monthEndWeight = monthEntries.at(-1)?.weight_kg ?? null;
   const weeklyChange = currentWeekWeight !== null && priorWeekWeight !== null ? currentWeekWeight - priorWeekWeight : null;

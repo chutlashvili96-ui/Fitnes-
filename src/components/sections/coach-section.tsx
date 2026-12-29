@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Dumbbell, History, LoaderCircle, MessageCircle, MoonStar, Plus, Send, Sparkles, Utensils, Weight } from "lucide-react";
+import { localDayBounds } from "@/lib/local-date";
 
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 type SuggestedWorkout = { title: string; exercises: { exercise_id: string; exercise_name: string; target_sets: number; target_reps: string; rest_seconds: number; technique: string }[] };
@@ -46,7 +47,7 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
     setMessages((current) => [...current, optimistic]); setText("");
     if (compose.current) compose.current.style.height = "auto";
     try {
-      const response = await fetch("/api/ai/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, conversation_id: selected }) });
+      const response = await fetch("/api/ai/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, conversation_id: selected, day: localDayBounds() }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.code === "ai_consent_required" ? t("coach.consentRequired") : data.error || t("coach.sendError"));
       setSelected(data.conversation_id);
