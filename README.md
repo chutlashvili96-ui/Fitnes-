@@ -37,7 +37,7 @@ For adult profiles with height, weight, and a supported sex value, BMR uses Miff
 
 ## Gemini
 
-Create an API key in Google AI Studio and set `GEMINI_API_KEY` only in server environment variables. `GEMINI_MODEL` defaults to `gemini-3.8-flash`. The server uses Gemini for consent-gated food photo/text estimates and the persisted personal coach; Zod validates structured output. Food estimates are labeled and editable before saving.
+Create an API key in Google AI Studio and set `GEMINI_API_KEY` only in server environment variables. The server pins Gemini requests to model ID `gemini-3.8-flash`. It uses Gemini for consent-gated food photo/text estimates, workout drafts, and the persisted personal coach; Zod validates structured output. Food estimates are labeled and editable before saving.
 
 ## Food search
 

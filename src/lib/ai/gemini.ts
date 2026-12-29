@@ -1,6 +1,6 @@
 import { GoogleGenAI, type Part, type Schema } from "@google/genai";
 
-const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+const model = "gemini-3.8-flash";
 
 export async function generateStructured<T>(prompt: string, schema: Schema, image?: { mimeType: string; data: string }): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
