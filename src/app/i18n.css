@@ -35,3 +35,5 @@
 .exercise-hint{margin:-2px 0 0;color:#839074;font-size:8px;line-height:1.5}.active-session-card{background:linear-gradient(130deg,#f7faf3,#fff)}
 
 .progress-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}.progress-summary-grid article{display:grid;gap:5px;padding:11px;border:1px solid #e7ece2;border-radius:9px;background:#fff}.progress-summary-grid span{color:#829079;font-size:8px}.progress-summary-grid strong{color:#344431;font:600 16px Manrope,sans-serif}.progress-summary-grid small{color:#99a194;font-size:7px;line-height:1.4}
+
+.ai-plan-button{width:100%;margin:-5px 0 12px;border-color:#dfe9d2;background:#f6f9f1;color:#6c8745}.ai-plan-button:disabled{opacity:.5;cursor:wait}
