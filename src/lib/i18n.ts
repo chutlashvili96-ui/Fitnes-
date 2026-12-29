@@ -45,6 +45,42 @@ const messages: Record<Language, Record<string, string>> = {
   },
 };
 
+const authMessages: Record<Language, Record<string, string>> = {
+  en: {
+    "login.notConfigured": "Account access is not connected yet. Ask the project owner to add Supabase settings in Vercel.",
+    "login.emailNotConfirmed": "Confirm your email using the link we sent, then sign in.",
+    "login.invalidCredentials": "That email and password do not match.",
+    "login.alreadyRegistered": "An account already exists for this email. Sign in instead.",
+    "login.confirmationFailed": "This confirmation link is invalid or has expired. Sign in or create a new account.",
+    "onboard.loginLink": "Sign in here.",
+    "onboard.signInNeeded": "Sign in before saving your profile.",
+    "onboard.databaseSetup": "The Supabase database migration has not been applied yet. Ask the project owner to run the migration in Supabase.",
+    "onboard.supabaseSetup": "Supabase is not connected. Add the Supabase URL and anon key to Vercel settings.",
+  },
+  ka: {
+    "login.notConfigured": "ანგარიშის სისტემა ჯერ არ არის დაკავშირებული. პროექტის მფლობელმა Vercel-ში Supabase-ის პარამეტრები უნდა დაამატოს.",
+    "login.emailNotConfirmed": "დაადასტურე ელფოსტა გამოგზავნილი ბმულით და შემდეგ შედი.",
+    "login.invalidCredentials": "ელფოსტა ან პაროლი არასწორია.",
+    "login.alreadyRegistered": "ამ ელფოსტაზე ანგარიში უკვე არსებობს. სცადე შესვლა.",
+    "login.confirmationFailed": "დადასტურების ბმული არასწორია ან ვადაგასულია. შედი ან შექმენი ახალი ანგარიში.",
+    "onboard.loginLink": "აქ შედი ანგარიშში.",
+    "onboard.signInNeeded": "პროფილის შენახვამდე შედი ანგარიშში.",
+    "onboard.databaseSetup": "Supabase-ის მონაცემთა ბაზის migration ჯერ არ გაშვებულა. პროექტის მფლობელმა migration Supabase-ში უნდა გაუშვას.",
+    "onboard.supabaseSetup": "Supabase დაკავშირებული არ არის. Vercel-ის პარამეტრებში დაამატე Supabase-ის URL და anon key.",
+  },
+  de: {
+    "login.notConfigured": "Der Kontozugang ist noch nicht verbunden. Bitte die Supabase-Einstellungen in Vercel ergänzen.",
+    "login.emailNotConfirmed": "Bestätige deine E-Mail über den zugesandten Link und melde dich dann an.",
+    "login.invalidCredentials": "E-Mail oder Passwort ist falsch.",
+    "login.alreadyRegistered": "Für diese E-Mail gibt es bereits ein Konto. Bitte melde dich an.",
+    "login.confirmationFailed": "Der Bestätigungslink ist ungültig oder abgelaufen. Melde dich an oder erstelle ein neues Konto.",
+    "onboard.loginLink": "Hier anmelden.",
+    "onboard.signInNeeded": "Melde dich an, bevor du dein Profil speicherst.",
+    "onboard.databaseSetup": "Die Supabase-Datenbankmigration wurde noch nicht ausgeführt. Bitte den Projektinhaber, sie in Supabase anzuwenden.",
+    "onboard.supabaseSetup": "Supabase ist nicht verbunden. Ergänze die Supabase-URL und den anon key in den Vercel-Einstellungen.",
+  },
+};
+
 export function translate(language: Language, key: string): string {
-  return messages[language][key] ?? messages.en[key] ?? key;
+  return messages[language][key] ?? authMessages[language][key] ?? messages.en[key] ?? authMessages.en[key] ?? key;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -16,13 +16,18 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("auth_error")) setError(t("login.confirmationFailed"));
+  }, [t]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     try {
       const supabase = createSupabaseBrowserClient();
       if (mode === "signup") {
-        const { error: authError } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/` } });
+        const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback?next=/onboarding` } });
         if (authError) throw authError;
+        if (data.session) { location.assign("/onboarding"); return; }
         setMessage(t("login.confirm"));
       } else if (mode === "reset") {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/login` });
@@ -34,7 +39,12 @@ export default function LoginPage() {
         location.assign("/");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("login.genericError"));
+      const message = cause instanceof Error ? cause.message : "";
+      if (/supabase is not configured/i.test(message)) setError(t("login.notConfigured"));
+      else if (/email not confirmed/i.test(message)) setError(t("login.emailNotConfirmed"));
+      else if (/invalid login credentials/i.test(message)) setError(t("login.invalidCredentials"));
+      else if (/already registered/i.test(message)) setError(t("login.alreadyRegistered"));
+      else setError(message || t("login.genericError"));
     } finally { setBusy(false); }
   }
 

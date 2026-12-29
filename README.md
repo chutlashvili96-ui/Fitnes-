@@ -27,7 +27,7 @@ The interface supports English (default), Georgian, and German. The language sel
 1. Create a Supabase project.
 2. Copy the project URL and anon key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 3. Apply `supabase/migrations/202612290001_initial_schema.sql` using the Supabase SQL editor or Supabase CLI.
-4. Email/password sign-in must be enabled in Supabase Auth. Configure the production site URL and allowed redirect URLs before deployment.
+4. Email/password sign-in must be enabled in Supabase Auth. Configure the production site URL and add `https://YOUR-DOMAIN/auth/callback` to the allowed redirect URLs so email confirmation can establish a session.
 5. The migration creates a private `progress-photos` bucket and owner-only database/storage policies. Keep the service role key server-only.
 
 ## Gemini

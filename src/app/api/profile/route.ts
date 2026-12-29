@@ -41,7 +41,10 @@ export async function POST(request: Request) {
     });
     if (preferencesError) throw preferencesError;
     return Response.json({ saved: true });
-  } catch {
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "";
+    if (/not configured/i.test(message)) return Response.json({ code: "supabase_not_configured", error: "Supabase is not configured." }, { status: 503 });
+    if (/relation .* does not exist|schema cache/i.test(message)) return Response.json({ code: "database_migration_missing", error: "The Supabase database migration has not been applied." }, { status: 503 });
     return Response.json({ error: "Your profile could not be saved. Please try again." }, { status: 500 });
   }
 }
