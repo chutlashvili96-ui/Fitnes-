@@ -4,8 +4,7 @@ import { useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowRight, BarChart3, Bell, CalendarDays,
   Check, ChevronDown, CircleHelp, Clock3, Dumbbell, Flame, Leaf,
-  Menu, MessageCircle, Plus, Settings2, Sparkles, Target, Utensils,
-  Weight, X,
+  Menu, Plus, Settings2, Sparkles, Target, Utensils, X,
 } from "lucide-react";
 
 type Section = "Home" | "Workout" | "Nutrition" | "Progress" | "AI Coach";

@@ -6,4 +6,5 @@ build/
 .env.*.local
 .vercel/
 coverage/
+*.tsbuildinfo
 *.log

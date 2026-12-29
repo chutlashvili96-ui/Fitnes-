@@ -10,7 +10,9 @@ const field = "onboarding-input";
 export default function OnboardingPage() {
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [saved, setSaved] = useState(false);
   const [form, setForm] = useState({ display_name: "", age: "", sex: "prefer_not_to_say", height_cm: "", current_weight_kg: "", target_weight_kg: "", goal: "general_fitness", experience: "beginner", training_days: "3", training_location: "gym", equipment: "", injuries: "", limitations: "", language: "en", dietary_preferences: "", allergies: "", food_restrictions: "", disliked_foods: "", meals_per_day: "3", consent: false });
-  function update(key: keyof typeof form, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
+  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
   function split(value: string) { return value.split(",").map((part) => part.trim()).filter(Boolean); }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
