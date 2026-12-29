@@ -31,12 +31,42 @@ export default function OnboardingPage() {
         const supabase = createSupabaseBrowserClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (active) { setAuthenticated(Boolean(user)); setAuthChecked(true); }
+        if (user) {
+          const response = await fetch("/api/profile");
+          if (response.ok) {
+            const data = await response.json() as { profile: Record<string, unknown>; preferences: Record<string, unknown> | null };
+            if (active) {
+              const profile = data.profile;
+              const preferences = data.preferences ?? {};
+              const joined = (value: unknown) => Array.isArray(value) ? value.join(", ") : "";
+              setForm((current) => ({
+                ...current,
+                display_name: String(profile.display_name ?? ""),
+                age: String(profile.age ?? ""),
+                sex: String(profile.sex ?? "prefer_not_to_say"),
+                height_cm: String(profile.height_cm ?? ""),
+                current_weight_kg: String(profile.current_weight_kg ?? ""),
+                target_weight_kg: String(profile.target_weight_kg ?? ""),
+                goal: String(profile.goal ?? "general_fitness"),
+                experience: String(profile.experience ?? "beginner"),
+                training_days: String(profile.training_days ?? "3"),
+                training_location: String(profile.training_location ?? "gym"),
+                equipment: joined(profile.equipment), injuries: joined(profile.injuries), limitations: joined(profile.limitations),
+                language: String(preferences.language ?? language) as Language,
+                dietary_preferences: joined(preferences.dietary_preferences), allergies: joined(preferences.allergies),
+                food_restrictions: joined(preferences.food_restrictions), disliked_foods: joined(preferences.disliked_foods),
+                meals_per_day: String(preferences.meals_per_day ?? "3"), consent: Boolean(preferences.ai_data_consent_at),
+              }));
+              if (preferences.language === "en" || preferences.language === "ka" || preferences.language === "de") setLanguage(preferences.language);
+            }
+          }
+        }
       } catch {
         if (active) setAuthChecked(true);
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [language, setLanguage]);
   function split(value: string) { return value.split(",").map((part) => part.trim()).filter(Boolean); }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");

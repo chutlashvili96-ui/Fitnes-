@@ -12,4 +12,11 @@
 .auth-gate h2{font:600 17px Manrope;color:#18211d;margin:10px 0 8px}
 .auth-gate p{font-size:11px;line-height:1.7;margin:0 auto 17px;max-width:400px}
 .auth-gate .saved-link{width:max-content;max-width:100%;margin:0 auto;text-decoration:none}
+.profile-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;color:#899386;font-size:10px}
+.profile-summary svg{color:#91a96d}
+.profile-summary b{color:#4f5d4b;font-weight:600}
+.profile-summary i{font-style:normal;color:#c2c9bd;margin:0 2px}
+.calorie-details{display:flex;justify-content:space-between;border-top:1px solid #f0f2ed;padding-top:8px;margin:0 0 5px;color:#9aa296;font-size:8px}
+.calorie-details b{font-weight:600;color:#626e60;margin-left:3px}
+.calorie-note{font-size:7px;line-height:1.45;color:#a1a89d;margin:0 0 8px}
 @media(max-width:500px){.auth-page-top{top:23px;left:20px;right:20px}.auth-page-top .auth-back{top:auto;left:auto}}

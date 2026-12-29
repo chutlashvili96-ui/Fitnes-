@@ -24,6 +24,52 @@ const profileSchema = z.object({
   ai_data_consent: z.literal(true),
 });
 
+type ProfileForNutrition = {
+  age: number | null;
+  sex: string | null;
+  height_cm: number | null;
+  current_weight_kg: number | null;
+  training_days: number | null;
+  goal: string | null;
+};
+
+function calculateNutrition(profile: ProfileForNutrition) {
+  const { age, sex, height_cm, current_weight_kg: weight, training_days: days } = profile;
+  if (age === null || age < 18) return { bmr: null, tdee: null, calories: null, protein_g: null, carbs_g: null, fat_g: null, reason: "adult_profile_required" as const };
+  if (!weight || !height_cm || (sex !== "female" && sex !== "male")) return { bmr: null, tdee: null, calories: null, protein_g: null, carbs_g: null, fat_g: null, reason: "more_profile_details_required" as const };
+
+  // Mifflin–St Jeor estimate; training frequency is only a rough proxy for total activity.
+  const bmr = Math.round(10 * weight + 6.25 * height_cm - 5 * age + (sex === "male" ? 5 : -161));
+  const activityFactor = (days ?? 3) <= 2 ? 1.2 : (days ?? 3) <= 4 ? 1.375 : (days ?? 3) <= 6 ? 1.55 : 1.725;
+  const tdee = Math.round(bmr * activityFactor);
+  const calorieFactor = profile.goal === "fat_loss" ? 0.85 : profile.goal === "muscle_gain" ? 1.08 : 1;
+  const calories = Math.round((tdee * calorieFactor) / 10) * 10;
+  const proteinPerKg = profile.goal === "general_fitness" || profile.goal === "strength" ? 1.6 : 1.8;
+  const protein_g = Math.round((weight * proteinPerKg) / 5) * 5;
+  const fat_g = Math.round((calories * 0.25 / 9) / 5) * 5;
+  const carbs_g = Math.max(0, Math.round((calories - protein_g * 4 - fat_g * 9) / 4 / 5) * 5);
+  return { bmr, tdee, calories, protein_g, carbs_g, fat_g, reason: null };
+}
+
+export async function GET() {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return Response.json({ error: "Sign in to load your profile." }, { status: 401 });
+    const { data: profile, error } = await supabase.from("profiles").select("id, display_name, age, sex, height_cm, current_weight_kg, target_weight_kg, goal, experience, training_days, training_location, equipment, injuries, limitations, updated_at").eq("id", user.id).maybeSingle();
+    if (error) throw error;
+    if (!profile) return Response.json({ code: "profile_missing" }, { status: 404 });
+    const { data: preferences, error: preferencesError } = await supabase.from("user_preferences").select("language, dietary_preferences, allergies, food_restrictions, disliked_foods, meals_per_day, ai_data_consent_at").eq("user_id", user.id).maybeSingle();
+    if (preferencesError) throw preferencesError;
+    return Response.json({ profile, preferences, nutrition: calculateNutrition(profile) });
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "";
+    if (/not configured/i.test(message)) return Response.json({ code: "supabase_not_configured" }, { status: 503 });
+    if (/relation .* does not exist|schema cache/i.test(message)) return Response.json({ code: "database_migration_missing" }, { status: 503 });
+    return Response.json({ error: "Your profile could not be loaded." }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   const parsed = profileSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Check the required fields and try again." }, { status: 400 });

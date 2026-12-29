@@ -93,6 +93,30 @@ const authMessages: Record<Language, Record<string, string>> = {
   },
 };
 
+const dashboardMessages: Record<Language, Record<string, string>> = {
+  en: {
+    "home.morning": "Good morning", "home.afternoon": "Good day", "home.evening": "Good evening",
+    "home.currentWeight": "Current", "home.targetWeight": "Target", "home.editProfile": "Edit profile",
+    "home.estimatedTarget": "Estimated daily target", "home.adultTargetNotice": "More details are needed to estimate a calorie target.", "home.moreDetails": "Add adult age, height, weight, and sex to estimate targets.",
+    "home.bmr": "BMR", "home.tdeeEstimate": "Est. TDEE", "home.protein": "Protein", "home.carbs": "Carbs", "home.fat": "Fat",
+    "home.estimateNote": "Estimate uses Mifflin–St Jeor and training days as a rough activity guide. Adjust it using real intake and weight trends.",
+  },
+  ka: {
+    "home.morning": "დილა მშვიდობისა", "home.afternoon": "კარგ დღეს გისურვებ", "home.evening": "საღამო მშვიდობისა",
+    "home.currentWeight": "ახლა", "home.targetWeight": "სამიზნე", "home.editProfile": "პროფილის შეცვლა",
+    "home.estimatedTarget": "დღიური კალორაჟის შეფასება", "home.adultTargetNotice": "კალორიული სამიზნის შესაფასებლად მეტი ინფორმაციაა საჭირო.", "home.moreDetails": "სამიზნეების შესაფასებლად მიუთითე ზრდასრული ასაკი, სიმაღლე, წონა და სქესი.",
+    "home.bmr": "BMR", "home.tdeeEstimate": "TDEE შეფასება", "home.protein": "ცილა", "home.carbs": "ნახშირწყლები", "home.fat": "ცხიმი",
+    "home.estimateNote": "შეფასება ეფუძნება Mifflin–St Jeor-ის ფორმულასა და ვარჯიშის დღეებს, როგორც აქტივობის მიახლოებით მაჩვენებელს. გაითვალისწინე კვებისა და წონის რეალური ტენდენციებიც.",
+  },
+  de: {
+    "home.morning": "Guten Morgen", "home.afternoon": "Guten Tag", "home.evening": "Guten Abend",
+    "home.currentWeight": "Aktuell", "home.targetWeight": "Ziel", "home.editProfile": "Profil bearbeiten",
+    "home.estimatedTarget": "Geschätztes Tagesziel", "home.adultTargetNotice": "Für eine Kalorienschätzung werden weitere Angaben benötigt.", "home.moreDetails": "Gib Alter, Größe, Gewicht und Geschlecht an, um Ziele schätzen zu können.",
+    "home.bmr": "BMR", "home.tdeeEstimate": "TDEE-Schätzung", "home.protein": "Protein", "home.carbs": "Kohlenhydrate", "home.fat": "Fett",
+    "home.estimateNote": "Die Schätzung nutzt Mifflin–St Jeor und Trainingstage als groben Aktivitätswert. Passe sie anhand tatsächlicher Ernährung und Gewichtsverläufe an.",
+  },
+};
+
 export function translate(language: Language, key: string): string {
-  return messages[language][key] ?? authMessages[language][key] ?? messages.en[key] ?? authMessages.en[key] ?? key;
+  return messages[language][key] ?? authMessages[language][key] ?? dashboardMessages[language][key] ?? messages.en[key] ?? authMessages.en[key] ?? dashboardMessages.en[key] ?? key;
 }

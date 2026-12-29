@@ -22,6 +22,10 @@ Set the values in `.env.local` before connecting user accounts or requesting AI 
 
 The interface supports English (default), Georgian, and German. The language selector is available on the dashboard and sign-in screen. The selected language is saved in the browser and, for signed-in users, in Supabase preferences.
 
+## Nutrition estimate
+
+When a profile has adult age, height, weight, and a supported sex value, the dashboard estimates BMR with Mifflin–St Jeor. TDEE uses training days as a rough activity proxy; the dashboard labels the result as an estimate. Fat-loss targets use an approximate 15% deficit, muscle-gain targets an approximate 8% surplus, and other goals use maintenance. Protein uses 1.6 g/kg for general fitness/strength and 1.8 g/kg for fat loss/muscle gain/recomposition; fat is estimated at 25% of calories and carbohydrates fill the remaining calories. The app withholds this estimate for users under 18 or when required profile details are missing.
+
 ## Supabase
 
 1. Create a Supabase project.
