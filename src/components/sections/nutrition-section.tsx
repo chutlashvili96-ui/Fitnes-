@@ -10,6 +10,7 @@ type Totals = { calories: number; protein_g: number; carbs_g: number; fat_g: num
 type Targets = { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
 type DraftItem = { food_name: string; quantity_g: number; calories: number; protein_g: number; carbs_g: number; fat_g: number; is_estimate: boolean; source: "gemini_estimate" | "usda_fooddata_central" | "manual_estimate" };
 type FoodResult = DraftItem & { fdc_id: number; name: string; data_type: string; brand: string | null; serving_g: number | null; serving_unit: string | null };
+type NutritionPeriod = "today" | "week" | "month";
 
 export function NutritionSection({ t, targets }: { t: (key: string) => string; targets: Targets | null }) {
   const [meals, setMeals] = useState<Meal[]>([]); const [totals, setTotals] = useState<Totals>({ calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
@@ -17,12 +18,21 @@ export function NutritionSection({ t, targets }: { t: (key: string) => string; t
   const [calories, setCalories] = useState(""); const [protein, setProtein] = useState(""); const [carbs, setCarbs] = useState(""); const [fat, setFat] = useState("");
   const [mealText, setMealText] = useState(""); const [image, setImage] = useState<File | null>(null); const [draft, setDraft] = useState<DraftItem[]>([]); const [estimateNote, setEstimateNote] = useState("");
   const [search, setSearch] = useState(""); const [foodResults, setFoodResults] = useState<FoodResult[]>([]); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [analyzing, setAnalyzing] = useState(false); const [searching, setSearching] = useState(false); const [error, setError] = useState("");
+  const [period, setPeriod] = useState<NutritionPeriod>("today"); const [foodSearchDone, setFoodSearchDone] = useState(false);
   const load = useCallback(async () => {
-    setLoading(true);
-    try { const day = localDayBounds(); const response = await fetch(`/api/nutrition?date=${day.date}&from=${encodeURIComponent(day.from)}&to=${encodeURIComponent(day.to)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error); setMeals(data.meals); setTotals(data.totals); }
+    setLoading(true); setError("");
+    try {
+      const days = period === "month" ? 30 : period === "week" ? 7 : 1;
+      const end = new Date(); end.setHours(0, 0, 0, 0);
+      const start = new Date(end); start.setDate(start.getDate() - days + 1);
+      const from = localDayBounds(start); const to = localDayBounds(end);
+      const response = await fetch(`/api/nutrition?date=${to.date}&from=${encodeURIComponent(from.from)}&to=${encodeURIComponent(to.to)}`);
+      const data = await response.json(); if (!response.ok) throw new Error(data.error);
+      setMeals(data.meals); setTotals(days === 1 ? data.totals : Object.fromEntries(Object.entries(data.totals as Totals).map(([key, value]) => [key, Number(value) / days])) as Totals);
+    }
     catch { setError(t("nutrition.loadError")); }
     finally { setLoading(false); }
-  }, [t]);
+  }, [period, t]);
   useEffect(() => { void load(); }, [load]);
 
   async function analyze(event: FormEvent<HTMLFormElement>) {
@@ -42,14 +52,14 @@ export function NutritionSection({ t, targets }: { t: (key: string) => string; t
   }
   async function searchFood(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSearching(true); setError("");
-    try { const response = await fetch(`/api/nutrition/search?q=${encodeURIComponent(search)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error || t("nutrition.searchError")); setFoodResults(data.foods); }
+    try { const response = await fetch(`/api/nutrition/search?q=${encodeURIComponent(search)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error || t("nutrition.searchError")); setFoodResults(data.foods); setFoodSearchDone(true); }
     catch (cause) { setError(cause instanceof Error ? cause.message : t("nutrition.searchError")); }
     finally { setSearching(false); }
   }
   function selectFood(result: FoodResult) {
     setName((current) => current || result.name);
     setDraft((current) => [...current, { food_name: result.name, quantity_g: result.serving_g ?? 100, calories: result.calories, protein_g: result.protein_g, carbs_g: result.carbs_g, fat_g: result.fat_g, is_estimate: false, source: "usda_fooddata_central" }]);
-    setFoodResults([]);
+    setFoodResults([]); setFoodSearchDone(false);
   }
   function addManualItem() {
     if (!food.trim()) return;
@@ -74,17 +84,27 @@ export function NutritionSection({ t, targets }: { t: (key: string) => string; t
     catch { setError(t("nutrition.deleteError")); }
   }
   function changeDraft(index: number, key: keyof DraftItem, value: string) {
-    setDraft((current) => current.map((item, i) => i === index ? { ...item, [key]: key === "food_name" ? value : Number(value) } : item));
+    setDraft((current) => current.map((item, i) => {
+      if (i !== index) return item;
+      if (key === "food_name") return { ...item, food_name: value };
+      const numericValue = Number(value);
+      if (key === "quantity_g" && (!Number.isFinite(numericValue) || numericValue <= 0)) return item;
+      if (key !== "quantity_g") return { ...item, [key]: numericValue };
+      const ratio = item.quantity_g > 0 ? numericValue / item.quantity_g : 0;
+      return { ...item, quantity_g: numericValue, calories: item.calories * ratio, protein_g: item.protein_g * ratio, carbs_g: item.carbs_g * ratio, fat_g: item.fat_g * ratio };
+    }));
   }
   const progress = (value: number, target: number | null) => target ? `${Math.min(100, Math.round(value / target * 100))}%` : "0%";
 
   return <div className="records-layout"><section className="records-main"><div className="records-heading"><div><div className="feature-label"><Utensils size={15}/>{t("nutrition.label")}</div><h2>{t("nutrition.today")}</h2><p>{t("nutrition.manualHint")}</p></div></div>
+    <div className="nutrition-period" role="group" aria-label={t("nutrition.periodLabel")}>{(["today", "week", "month"] as const).map((key) => <button type="button" key={key} aria-pressed={period === key} className={period === key ? "selected" : ""} onClick={() => setPeriod(key)}>{t(`nutrition.period.${key}`)}</button>)}</div>
+    {period !== "today" && <p className="nutrition-average-note">{t("nutrition.dailyAverage")}</p>}
     <div className="nutrition-target-grid">{([ ["calories", "kcal"], ["protein_g", "g"], ["carbs_g", "g"], ["fat_g", "g"] ] as const).map(([key, unit]) => <article className="nutrition-target" key={key}><span>{t(`nutrition.${key}`)}</span><strong>{Math.round(totals[key])}<small> / {targets?.[key] ?? "—"} {unit}</small></strong><div className="target-track"><span style={{ width: progress(totals[key], targets?.[key] ?? null) }}/></div></article>)}</div>
     <div className="records-heading compact-heading"><div><h2>{t("nutrition.loggedMeals")}</h2></div></div>
     {loading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : meals.length === 0 ? <div className="record-empty"><div className="empty-symbol"><Utensils size={19}/></div><strong>{t("nutrition.emptyTitle")}</strong><p>{t("nutrition.emptyBody")}</p></div> : <div className="record-list">{meals.map((meal) => <article className="record-card" key={meal.id}><div className="record-card-head"><div><span className="record-date">{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(meal.eaten_at))}</span><h3>{meal.name}</h3></div><button className="record-delete" onClick={() => void remove(meal.id)} aria-label={t("common.delete")}><Trash2 size={15}/></button></div>{meal.meal_items.map((item) => <div className="meal-line" key={item.id}><div><b>{item.food_name}</b><span>{item.quantity_g} g · {item.source === "usda_fooddata_central" ? t("nutrition.verifiedLabel") : t("nutrition.estimateLabel")}</span></div><strong>{item.calories} kcal</strong><small>P {item.protein_g} · C {item.carbs_g} · F {item.fat_g} g</small></div>)}</article>)}</div>}
   </section><section className="records-form-card"><div className="form-section-head"><span><Sparkles size={15}/></span><div><h2>{t("nutrition.addMeal")}</h2><p>{t("nutrition.addMealBody")}</p></div></div>
     <form className="record-form analyzer-form" onSubmit={analyze}><label>{t("nutrition.describeMeal")}<textarea rows={3} maxLength={3000} value={mealText} onChange={(e) => setMealText(e.target.value)} placeholder={t("nutrition.describeHint")}/></label><label className="file-picker"><ImagePlus size={15}/><span>{image?.name ?? t("nutrition.photoLabel")}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e: ChangeEvent<HTMLInputElement>) => setImage(e.target.files?.[0] ?? null)}/></label><button className="secondary-button" disabled={analyzing || (!mealText.trim() && !image)}>{analyzing ? <LoaderCircle className="spin" size={14}/> : <Sparkles size={14}/>} {t("nutrition.analyze")}</button></form>
-    <form className="record-form food-search-form" onSubmit={searchFood}><label>{t("nutrition.searchFood")}<div className="search-row"><input value={search} onChange={(e) => setSearch(e.target.value)} minLength={2} placeholder={t("nutrition.searchHint")}/><button aria-label={t("nutrition.searchFood")} disabled={searching}>{searching ? <LoaderCircle className="spin" size={14}/> : <Search size={14}/>}</button></div></label>{foodResults.length > 0 && <div className="food-results">{foodResults.map((result) => <button type="button" className="food-result" key={result.fdc_id} onClick={() => selectFood(result)}><strong>{result.name}</strong><span>{result.brand ?? result.data_type} · {Math.round(result.calories)} kcal · {Math.round(result.protein_g)} g protein {result.serving_g ? `· ${result.serving_g} g` : ""}</span></button>)}</div>}<small className="estimate-note">{t("nutrition.usdaAttribution")}</small></form>
+    <form className="record-form food-search-form" onSubmit={searchFood}><label>{t("nutrition.searchFood")}<div className="search-row"><input value={search} onChange={(e) => { setSearch(e.target.value); setFoodSearchDone(false); setFoodResults([]); }} minLength={2} placeholder={t("nutrition.searchHint")}/><button aria-label={t("nutrition.searchFood")} disabled={searching || search.trim().length < 2}>{searching ? <LoaderCircle className="spin" size={14}/> : <Search size={14}/>}</button></div></label>{foodResults.length > 0 && <div className="food-results">{foodResults.map((result) => <button type="button" className="food-result" key={result.fdc_id} onClick={() => selectFood(result)}><strong>{result.name}</strong><span>{result.brand ?? result.data_type} · {Math.round(result.calories)} kcal · {Math.round(result.protein_g)} g protein {result.serving_g ? `· ${result.serving_g} g` : ""}</span></button>)}</div>}{foodSearchDone && foodResults.length === 0 && <p className="nutrition-search-empty">{t("nutrition.noSearchResults")}</p>}<small className="estimate-note">{t("nutrition.usdaAttribution")}</small></form>
     <form onSubmit={save} className="record-form"><label>{t("nutrition.mealName")}<input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("nutrition.mealNameHint")}/></label>
       {draft.map((item, index) => <div className="draft-food-item" key={`${index}-${item.food_name}`}><div className="draft-top"><b>{item.source === "usda_fooddata_central" ? t("nutrition.verifiedLabel") : t("nutrition.estimateLabel")}</b><button className="text-icon" type="button" onClick={() => setDraft((current) => current.filter((_, i) => i !== index))} aria-label={t("common.delete")}><Trash2 size={14}/></button></div><input aria-label={t("nutrition.foodName")} value={item.food_name} onChange={(e) => changeDraft(index, "food_name", e.target.value)}/><div className="form-grid"><label>{t("nutrition.portionGrams")}<input type="number" min="1" max="10000" value={item.quantity_g} onChange={(e) => changeDraft(index, "quantity_g", e.target.value)}/></label><label>{t("nutrition.calories")}<input type="number" min="0" value={item.calories} onChange={(e) => changeDraft(index, "calories", e.target.value)}/></label><label>{t("nutrition.protein")}<input type="number" min="0" step="0.1" value={item.protein_g} onChange={(e) => changeDraft(index, "protein_g", e.target.value)}/></label><label>{t("nutrition.carbs")}<input type="number" min="0" step="0.1" value={item.carbs_g} onChange={(e) => changeDraft(index, "carbs_g", e.target.value)}/></label><label>{t("nutrition.fat")}<input type="number" min="0" step="0.1" value={item.fat_g} onChange={(e) => changeDraft(index, "fat_g", e.target.value)}/></label></div></div>)}
       {estimateNote && <p className="estimate-note">{estimateNote}</p>}

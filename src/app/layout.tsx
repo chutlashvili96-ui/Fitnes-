@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./i18n.css";
+import "./design-system.css";
 import { LanguageProvider } from "@/components/language-provider";
 
 export const metadata: Metadata = {
