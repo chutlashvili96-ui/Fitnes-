@@ -8,8 +8,9 @@ const profileSchema = z.object({
   height_cm: z.coerce.number().min(80).max(250),
   current_weight_kg: z.coerce.number().min(25).max(400),
   target_weight_kg: z.coerce.number().min(25).max(400),
-  goal: z.enum(["fat_loss", "muscle_gain", "recomposition", "general_fitness", "strength"]),
+  goal: z.enum(["fat_loss", "muscle_gain", "recomposition", "weight_maintenance", "general_fitness", "strength"]),
   experience: z.enum(["beginner", "intermediate", "advanced"]),
+  activity_level: z.enum(["sedentary", "light", "moderate", "active", "very_active"]),
   training_days: z.coerce.number().int().min(1).max(7),
   training_location: z.enum(["gym", "home", "both"]),
   equipment: z.array(z.string().max(50)).max(30),
@@ -30,6 +31,7 @@ type ProfileForNutrition = {
   height_cm: number | null;
   current_weight_kg: number | null;
   training_days: number | null;
+  activity_level?: string | null;
   goal: string | null;
 };
 
@@ -40,7 +42,7 @@ function calculateNutrition(profile: ProfileForNutrition) {
 
   // Mifflin–St Jeor estimate; training frequency is only a rough proxy for total activity.
   const bmr = Math.round(10 * weight + 6.25 * height_cm - 5 * age + (sex === "male" ? 5 : -161));
-  const activityFactor = (days ?? 3) <= 2 ? 1.2 : (days ?? 3) <= 4 ? 1.375 : (days ?? 3) <= 6 ? 1.55 : 1.725;
+  const activityFactor = profile.activity_level ? ({ sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very_active: 1.9 }[profile.activity_level] ?? 1.55) : ((days ?? 3) <= 2 ? 1.2 : (days ?? 3) <= 4 ? 1.375 : (days ?? 3) <= 6 ? 1.55 : 1.725);
   const tdee = Math.round(bmr * activityFactor);
   const calorieFactor = profile.goal === "fat_loss" ? 0.85 : profile.goal === "muscle_gain" ? 1.08 : 1;
   const calories = Math.round((tdee * calorieFactor) / 10) * 10;
@@ -48,7 +50,7 @@ function calculateNutrition(profile: ProfileForNutrition) {
   const protein_g = Math.round((weight * proteinPerKg) / 5) * 5;
   const fat_g = Math.round((calories * 0.25 / 9) / 5) * 5;
   const carbs_g = Math.max(0, Math.round((calories - protein_g * 4 - fat_g * 9) / 4 / 5) * 5);
-  return { bmr, tdee, calories, protein_g, carbs_g, fat_g, reason: null };
+  return { bmr, tdee, calories, protein_g, carbs_g, fat_g, water_ml: Math.round(weight * 35 / 250) * 250, reason: null };
 }
 
 export async function GET() {
@@ -56,7 +58,7 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: "Sign in to load your profile." }, { status: 401 });
-    const { data: profile, error } = await supabase.from("profiles").select("id, display_name, age, sex, height_cm, current_weight_kg, target_weight_kg, goal, experience, training_days, training_location, equipment, injuries, limitations, updated_at").eq("id", user.id).maybeSingle();
+    const { data: profile, error } = await supabase.from("profiles").select("id, display_name, age, sex, height_cm, current_weight_kg, target_weight_kg, goal, experience, activity_level, training_days, training_location, equipment, injuries, limitations, updated_at").eq("id", user.id).maybeSingle();
     if (error) throw error;
     if (!profile) return Response.json({ code: "profile_missing" }, { status: 404 });
     const { data: latestProgress, error: progressError } = await supabase.from("progress_entries").select("weight_kg").eq("user_id", user.id).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle();

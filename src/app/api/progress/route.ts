@@ -19,7 +19,13 @@ export async function GET() {
     if (!user) return Response.json({ error: "Sign in to view your progress." }, { status: 401 });
     const { data, error } = await supabase.from("progress_entries").select("id,measured_at,weight_kg,chest_cm,waist_cm,hips_cm,arms_cm,thighs_cm,notes,created_at").eq("user_id", user.id).order("measured_at", { ascending: true }).limit(500);
     if (error) throw error;
-    return Response.json({ entries: data ?? [] });
+    const { data: photos, error: photoError } = await supabase.from("progress_photos").select("id,storage_path,taken_at,label,created_at").eq("user_id", user.id).order("taken_at", { ascending: true }).limit(100);
+    if (photoError) throw photoError;
+    const withUrls = await Promise.all((photos ?? []).map(async (photo) => {
+      const { data: signed } = await supabase.storage.from("progress-photos").createSignedUrl(photo.storage_path, 3600);
+      return { ...photo, signed_url: signed?.signedUrl ?? null };
+    }));
+    return Response.json({ entries: data ?? [], photos: withUrls });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
     const code = /not configured/i.test(message) ? "supabase_not_configured" : /relation .* does not exist|schema cache/i.test(message) ? "database_migration_missing" : "progress_unavailable";

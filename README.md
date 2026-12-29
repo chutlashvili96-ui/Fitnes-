@@ -1,12 +1,13 @@
 # FORM AI
 
-FORM AI is a Next.js App Router foundation for personal training, nutrition, progress, and coaching. The current first stage provides a responsive product shell, secure Supabase client helpers, the initial database schema/RLS, and a server-only Gemini coach endpoint.
+FORM AI is a Next.js App Router fitness and nutrition application with private Supabase data, Georgian/English/German UI, meal analysis and search, workout sessions, water tracking, progress logs, and a server-side Gemini coach.
 
 ## Requirements
 
 - Node.js 20.9 or newer
 - A Supabase project
 - A Gemini API key for coach responses
+- A USDA FoodData Central API key for food search
 
 ## Local setup
 
@@ -16,7 +17,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set the values in `.env.local` before connecting user accounts or requesting AI responses. Never add real secrets to `.env.example` or commit `.env.local`.
+Set the values in `.env.local` before connecting user accounts or requesting AI responses. Set `USDA_FDC_API_KEY` to a data.gov key. Never add real secrets to `.env.example` or commit `.env.local`.
 
 ## Languages
 
@@ -24,19 +25,23 @@ The interface supports English (default), Georgian, and German. The language sel
 
 ## Nutrition estimate
 
-When a profile has adult age, height, weight, and a supported sex value, the dashboard estimates BMR with Mifflin–St Jeor. TDEE uses training days as a rough activity proxy; the dashboard labels the result as an estimate. Fat-loss targets use an approximate 15% deficit, muscle-gain targets an approximate 8% surplus, and other goals use maintenance. Protein uses 1.6 g/kg for general fitness/strength and 1.8 g/kg for fat loss/muscle gain/recomposition; fat is estimated at 25% of calories and carbohydrates fill the remaining calories. The app withholds this estimate for users under 18 or when required profile details are missing.
+For adult profiles with height, weight, and a supported sex value, BMR uses Mifflin–St Jeor. TDEE uses the selected activity level. Fat-loss targets use an approximate 15% deficit, muscle-gain targets an approximate 8% surplus, and maintenance/recomposition use estimated maintenance. Protein uses 1.6 g/kg for general fitness/strength and 1.8 g/kg for fat loss/muscle gain/recomposition; fat is estimated at 25% of calories and carbohydrates fill the remainder. The app withholds calorie targets for users under 18 or when required details are missing. Water guidance is a rough 35 ml/kg estimate. These are general estimates, not medical advice.
 
 ## Supabase
 
 1. Create a Supabase project.
 2. Copy the project URL and anon key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Apply `supabase/migrations/202612290001_initial_schema.sql` using the Supabase SQL editor or Supabase CLI.
+3. Apply `supabase/migrations/202612290001_initial_schema.sql` using the Supabase SQL editor or Supabase CLI. It uses `IF NOT EXISTS` and owner-scoped policies so it can be rerun without deleting existing profile rows. It adds workout, food, water, progress, AI, and storage structures.
 4. Email/password sign-in must be enabled in Supabase Auth. Configure the production site URL and add `https://YOUR-DOMAIN/auth/callback` to the allowed redirect URLs so email confirmation can establish a session.
-5. The migration creates a private `progress-photos` bucket and owner-only database/storage policies. Keep the service role key server-only.
+5. The migration creates a private `progress-photos` bucket and owner-only database/storage policies. Keep the service role key server-only; this app does not need it for its user-owned requests.
 
 ## Gemini
 
-Create an API key in Google AI Studio and set `GEMINI_API_KEY` only in server environment variables. `GEMINI_MODEL` defaults to `gemini-3.8-flash`. FORM AI calls the model through server routes and validates requests/responses with Zod. The model is configurable for future provider/model changes.
+Create an API key in Google AI Studio and set `GEMINI_API_KEY` only in server environment variables. `GEMINI_MODEL` defaults to `gemini-3.8-flash`. The server uses Gemini for consent-gated food photo/text estimates and the persisted personal coach; Zod validates structured output. Food estimates are labeled and editable before saving.
+
+## Food search
+
+Food search uses the USDA FoodData Central API from a server route. Set `USDA_FDC_API_KEY` in local/Vercel server environment variables. USDA results show FoodData Central as their source; serving basis can vary by data type, so review the displayed serving before saving.
 
 ## Commands
 
@@ -51,4 +56,4 @@ Import the repository into Vercel and set the same environment variables in proj
 
 ## Current scope
 
-The initial UI intentionally displays empty states until real user records exist. Workout generation, food logging/scanning, analytics, persisted AI conversation history, account screens, and the complete onboarding flow are subsequent product stages; no sample health values are shown as real data.
+The app currently supports user-created workout plans and set/session logging, but not AI plan generation or editing an existing plan. Food photo/text estimates and USDA search need the mentioned keys. Progress photos use signed private storage URLs. Automated monthly reports and AI photo interpretation are not included; photos are for visual comparison only, never body-fat estimates. The live Supabase project cannot be verified from the repository alone, so confirm the SQL migration and deployment environment variables in the Supabase/Vercel dashboards.

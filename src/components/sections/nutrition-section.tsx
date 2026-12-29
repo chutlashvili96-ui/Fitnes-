@@ -1,44 +1,93 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Plus, Trash2, Utensils } from "lucide-react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { ImagePlus, LoaderCircle, Plus, Search, Sparkles, Trash2, Utensils } from "lucide-react";
+import { localDayBounds } from "@/lib/local-date";
 
-type MealItem = { id: string; food_name: string; quantity_g: number; calories: number; protein_g: number; carbs_g: number; fat_g: number; is_estimate: boolean };
+type MealItem = { id: string; food_name: string; quantity_g: number; calories: number; protein_g: number; carbs_g: number; fat_g: number; is_estimate: boolean; source?: string };
 type Meal = { id: string; name: string; eaten_at: string; meal_items: MealItem[] };
 type Totals = { calories: number; protein_g: number; carbs_g: number; fat_g: number };
 type Targets = { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
+type DraftItem = { food_name: string; quantity_g: number; calories: number; protein_g: number; carbs_g: number; fat_g: number; is_estimate: boolean; source: "gemini_estimate" | "usda_fooddata_central" | "manual_estimate" };
+type FoodResult = DraftItem & { fdc_id: number; name: string; data_type: string; brand: string | null; serving_g: number | null; serving_unit: string | null };
 
 export function NutritionSection({ t, targets }: { t: (key: string) => string; targets: Targets | null }) {
   const [meals, setMeals] = useState<Meal[]>([]); const [totals, setTotals] = useState<Totals>({ calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
   const [name, setName] = useState(""); const [food, setFood] = useState(""); const [grams, setGrams] = useState("100");
   const [calories, setCalories] = useState(""); const [protein, setProtein] = useState(""); const [carbs, setCarbs] = useState(""); const [fat, setFat] = useState("");
-  const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const [mealText, setMealText] = useState(""); const [image, setImage] = useState<File | null>(null); const [draft, setDraft] = useState<DraftItem[]>([]); const [estimateNote, setEstimateNote] = useState("");
+  const [search, setSearch] = useState(""); const [foodResults, setFoodResults] = useState<FoodResult[]>([]); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [analyzing, setAnalyzing] = useState(false); const [searching, setSearching] = useState(false); const [error, setError] = useState("");
   const load = useCallback(async () => {
     setLoading(true);
-    try { const response = await fetch("/api/nutrition"); const data = await response.json(); if (!response.ok) throw new Error(); setMeals(data.meals); setTotals(data.totals); }
+    try { const day = localDayBounds(); const response = await fetch(`/api/nutrition?date=${day.date}&from=${encodeURIComponent(day.from)}&to=${encodeURIComponent(day.to)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error); setMeals(data.meals); setTotals(data.totals); }
     catch { setError(t("nutrition.loadError")); }
     finally { setLoading(false); }
   }, [t]);
   useEffect(() => { void load(); }, [load]);
+
+  async function analyze(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setAnalyzing(true); setError("");
+    try {
+      let body: { text?: string; image?: { mimeType: string; data: string } };
+      if (image) {
+        const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1] ?? ""); reader.onerror = () => reject(new Error()); reader.readAsDataURL(image); });
+        body = { image: { mimeType: image.type as "image/jpeg" | "image/png" | "image/webp", data } };
+      } else body = { text: mealText };
+      const response = await fetch("/api/nutrition/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || t("nutrition.analyzeError"));
+      setName(data.meal_name); setDraft(data.items.map(({ name: food_name, ...item }: Omit<DraftItem, "food_name" | "is_estimate" | "source"> & { name: string }) => ({ ...item, food_name, is_estimate: true, source: "gemini_estimate" })));
+      setEstimateNote(data.estimate_note); setMealText(""); setImage(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("nutrition.analyzeError")); }
+    finally { setAnalyzing(false); }
+  }
+  async function searchFood(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSearching(true); setError("");
+    try { const response = await fetch(`/api/nutrition/search?q=${encodeURIComponent(search)}`); const data = await response.json(); if (!response.ok) throw new Error(data.error || t("nutrition.searchError")); setFoodResults(data.foods); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : t("nutrition.searchError")); }
+    finally { setSearching(false); }
+  }
+  function selectFood(result: FoodResult) {
+    setName((current) => current || result.name);
+    setDraft((current) => [...current, { food_name: result.name, quantity_g: result.serving_g ?? 100, calories: result.calories, protein_g: result.protein_g, carbs_g: result.carbs_g, fat_g: result.fat_g, is_estimate: false, source: "usda_fooddata_central" }]);
+    setFoodResults([]);
+  }
+  function addManualItem() {
+    if (!food.trim()) return;
+    setDraft((current) => [...current, { food_name: food.trim(), quantity_g: Number(grams), calories: Number(calories), protein_g: Number(protein), carbs_g: Number(carbs), fat_g: Number(fat), is_estimate: true, source: "manual_estimate" }]);
+    setFood(""); setGrams("100"); setCalories(""); setProtein(""); setCarbs(""); setFat("");
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      const response = await fetch("/api/nutrition", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, food_name: food, quantity_g: grams, calories, protein_g: protein, carbs_g: carbs, fat_g: fat }) });
-      if (!response.ok) throw new Error();
-      setName(""); setFood(""); setGrams("100"); setCalories(""); setProtein(""); setCarbs(""); setFat(""); await load();
-    } catch { setError(t("nutrition.saveError")); }
+      const items = [...draft];
+      if (food.trim()) items.push({ food_name: food.trim(), quantity_g: Number(grams), calories: Number(calories), protein_g: Number(protein), carbs_g: Number(carbs), fat_g: Number(fat), is_estimate: true, source: "manual_estimate" });
+      if (!items.length) throw new Error(t("nutrition.addAtLeastOne"));
+      const response = await fetch("/api/nutrition", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name || items[0].food_name, items }) });
+      if (!response.ok) throw new Error((await response.json()).error || t("nutrition.saveError"));
+      setName(""); setFood(""); setDraft([]); setEstimateNote(""); setMealText(""); await load(); window.dispatchEvent(new Event("formai:data-change"));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t("nutrition.saveError")); }
     finally { setBusy(false); }
   }
   async function remove(id: string) {
     if (!window.confirm(t("nutrition.confirmDelete"))) return;
-    try { const response = await fetch(`/api/nutrition?id=${encodeURIComponent(id)}`, { method: "DELETE" }); if (!response.ok) throw new Error(); await load(); }
+    try { const response = await fetch(`/api/nutrition?id=${encodeURIComponent(id)}`, { method: "DELETE" }); if (!response.ok) throw new Error(); await load(); window.dispatchEvent(new Event("formai:data-change")); }
     catch { setError(t("nutrition.deleteError")); }
+  }
+  function changeDraft(index: number, key: keyof DraftItem, value: string) {
+    setDraft((current) => current.map((item, i) => i === index ? { ...item, [key]: key === "food_name" ? value : Number(value) } : item));
   }
   const progress = (value: number, target: number | null) => target ? `${Math.min(100, Math.round(value / target * 100))}%` : "0%";
 
   return <div className="records-layout"><section className="records-main"><div className="records-heading"><div><div className="feature-label"><Utensils size={15}/>{t("nutrition.label")}</div><h2>{t("nutrition.today")}</h2><p>{t("nutrition.manualHint")}</p></div></div>
-    <div className="nutrition-target-grid">{([["calories", "kcal"], ["protein_g", "g"], ["carbs_g", "g"], ["fat_g", "g"]] as const).map(([key, unit]) => <article className="nutrition-target" key={key}><span>{t(`nutrition.${key}`)}</span><strong>{Math.round(totals[key])}<small> / {targets?.[key] ?? "—"} {unit}</small></strong><div className="target-track"><span style={{ width: progress(totals[key], targets?.[key] ?? null) }}/></div></article>)}</div>
+    <div className="nutrition-target-grid">{([ ["calories", "kcal"], ["protein_g", "g"], ["carbs_g", "g"], ["fat_g", "g"] ] as const).map(([key, unit]) => <article className="nutrition-target" key={key}><span>{t(`nutrition.${key}`)}</span><strong>{Math.round(totals[key])}<small> / {targets?.[key] ?? "—"} {unit}</small></strong><div className="target-track"><span style={{ width: progress(totals[key], targets?.[key] ?? null) }}/></div></article>)}</div>
     <div className="records-heading compact-heading"><div><h2>{t("nutrition.loggedMeals")}</h2></div></div>
-    {loading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : meals.length === 0 ? <div className="record-empty"><div className="empty-symbol"><Utensils size={19}/></div><strong>{t("nutrition.emptyTitle")}</strong><p>{t("nutrition.emptyBody")}</p></div> : <div className="record-list">{meals.map((meal) => <article className="record-card" key={meal.id}><div className="record-card-head"><div><span className="record-date">{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(meal.eaten_at))}</span><h3>{meal.name}</h3></div><button className="record-delete" onClick={() => void remove(meal.id)} aria-label={t("common.delete")}><Trash2 size={15}/></button></div>{meal.meal_items.map((item) => <div className="meal-line" key={item.id}><div><b>{item.food_name}</b><span>{item.quantity_g} g · {item.is_estimate ? t("nutrition.estimateLabel") : ""}</span></div><strong>{item.calories} kcal</strong><small>P {item.protein_g} · C {item.carbs_g} · F {item.fat_g} g</small></div>)}</article>)}</div>}
-  </section><section className="records-form-card"><div className="form-section-head"><span>+</span><div><h2>{t("nutrition.addMeal")}</h2><p>{t("nutrition.addMealBody")}</p></div></div><form onSubmit={save} className="record-form"><label>{t("nutrition.mealName")}<input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("nutrition.mealNameHint")}/></label><label>{t("nutrition.foodName")}<input required maxLength={160} value={food} onChange={(e) => setFood(e.target.value)} placeholder={t("nutrition.foodNameHint")}/></label><label>{t("nutrition.portionGrams")}<input required type="number" min="1" max="10000" value={grams} onChange={(e) => setGrams(e.target.value)}/></label><div className="form-grid"><label>{t("nutrition.calories")}<input required type="number" min="0" step="1" value={calories} onChange={(e) => setCalories(e.target.value)}/></label><label>{t("nutrition.protein")}<input required type="number" min="0" step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)}/></label><label>{t("nutrition.carbs")}<input required type="number" min="0" step="0.1" value={carbs} onChange={(e) => setCarbs(e.target.value)}/></label><label>{t("nutrition.fat")}<input required type="number" min="0" step="0.1" value={fat} onChange={(e) => setFat(e.target.value)}/></label></div><p className="estimate-note">{t("nutrition.manualEstimate")}</p>{error && <p className="form-error">{error}</p>}<button className="auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16}/> : t("nutrition.saveMeal")}<Plus size={16}/></button></form></section></div>;
+    {loading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : meals.length === 0 ? <div className="record-empty"><div className="empty-symbol"><Utensils size={19}/></div><strong>{t("nutrition.emptyTitle")}</strong><p>{t("nutrition.emptyBody")}</p></div> : <div className="record-list">{meals.map((meal) => <article className="record-card" key={meal.id}><div className="record-card-head"><div><span className="record-date">{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(meal.eaten_at))}</span><h3>{meal.name}</h3></div><button className="record-delete" onClick={() => void remove(meal.id)} aria-label={t("common.delete")}><Trash2 size={15}/></button></div>{meal.meal_items.map((item) => <div className="meal-line" key={item.id}><div><b>{item.food_name}</b><span>{item.quantity_g} g · {item.source === "usda_fooddata_central" ? t("nutrition.verifiedLabel") : t("nutrition.estimateLabel")}</span></div><strong>{item.calories} kcal</strong><small>P {item.protein_g} · C {item.carbs_g} · F {item.fat_g} g</small></div>)}</article>)}</div>}
+  </section><section className="records-form-card"><div className="form-section-head"><span><Sparkles size={15}/></span><div><h2>{t("nutrition.addMeal")}</h2><p>{t("nutrition.addMealBody")}</p></div></div>
+    <form className="record-form analyzer-form" onSubmit={analyze}><label>{t("nutrition.describeMeal")}<textarea rows={3} maxLength={3000} value={mealText} onChange={(e) => setMealText(e.target.value)} placeholder={t("nutrition.describeHint")}/></label><label className="file-picker"><ImagePlus size={15}/><span>{image?.name ?? t("nutrition.photoLabel")}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e: ChangeEvent<HTMLInputElement>) => setImage(e.target.files?.[0] ?? null)}/></label><button className="secondary-button" disabled={analyzing || (!mealText.trim() && !image)}>{analyzing ? <LoaderCircle className="spin" size={14}/> : <Sparkles size={14}/>} {t("nutrition.analyze")}</button></form>
+    <form className="record-form food-search-form" onSubmit={searchFood}><label>{t("nutrition.searchFood")}<div className="search-row"><input value={search} onChange={(e) => setSearch(e.target.value)} minLength={2} placeholder={t("nutrition.searchHint")}/><button aria-label={t("nutrition.searchFood")} disabled={searching}>{searching ? <LoaderCircle className="spin" size={14}/> : <Search size={14}/>}</button></div></label>{foodResults.length > 0 && <div className="food-results">{foodResults.map((result) => <button type="button" className="food-result" key={result.fdc_id} onClick={() => selectFood(result)}><strong>{result.name}</strong><span>{result.brand ?? result.data_type} · {Math.round(result.calories)} kcal · {Math.round(result.protein_g)} g protein {result.serving_g ? `· ${result.serving_g} g` : ""}</span></button>)}</div>}<small className="estimate-note">{t("nutrition.usdaAttribution")}</small></form>
+    <form onSubmit={save} className="record-form"><label>{t("nutrition.mealName")}<input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("nutrition.mealNameHint")}/></label>
+      {draft.map((item, index) => <div className="draft-food-item" key={`${index}-${item.food_name}`}><div className="draft-top"><b>{item.source === "usda_fooddata_central" ? t("nutrition.verifiedLabel") : t("nutrition.estimateLabel")}</b><button className="text-icon" type="button" onClick={() => setDraft((current) => current.filter((_, i) => i !== index))} aria-label={t("common.delete")}><Trash2 size={14}/></button></div><input aria-label={t("nutrition.foodName")} value={item.food_name} onChange={(e) => changeDraft(index, "food_name", e.target.value)}/><div className="form-grid"><label>{t("nutrition.portionGrams")}<input type="number" min="1" max="10000" value={item.quantity_g} onChange={(e) => changeDraft(index, "quantity_g", e.target.value)}/></label><label>{t("nutrition.calories")}<input type="number" min="0" value={item.calories} onChange={(e) => changeDraft(index, "calories", e.target.value)}/></label><label>{t("nutrition.protein")}<input type="number" min="0" step="0.1" value={item.protein_g} onChange={(e) => changeDraft(index, "protein_g", e.target.value)}/></label><label>{t("nutrition.carbs")}<input type="number" min="0" step="0.1" value={item.carbs_g} onChange={(e) => changeDraft(index, "carbs_g", e.target.value)}/></label><label>{t("nutrition.fat")}<input type="number" min="0" step="0.1" value={item.fat_g} onChange={(e) => changeDraft(index, "fat_g", e.target.value)}/></label></div></div>)}
+      {estimateNote && <p className="estimate-note">{estimateNote}</p>}
+      <details className="manual-food-details"><summary>{t("nutrition.manualAdd")}</summary><label>{t("nutrition.foodName")}<input maxLength={160} value={food} onChange={(e) => setFood(e.target.value)}/></label><div className="form-grid"><label>{t("nutrition.portionGrams")}<input type="number" min="1" max="10000" value={grams} onChange={(e) => setGrams(e.target.value)}/></label><label>{t("nutrition.calories")}<input type="number" min="0" value={calories} onChange={(e) => setCalories(e.target.value)}/></label><label>{t("nutrition.protein")}<input type="number" min="0" step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)}/></label><label>{t("nutrition.carbs")}<input type="number" min="0" step="0.1" value={carbs} onChange={(e) => setCarbs(e.target.value)}/></label><label>{t("nutrition.fat")}<input type="number" min="0" step="0.1" value={fat} onChange={(e) => setFat(e.target.value)}/></label></div><button type="button" className="secondary-button" onClick={addManualItem}><Plus size={14}/>{t("nutrition.addItem")}</button></details>
+      <p className="estimate-note">{t("nutrition.manualEstimate")}</p>{error && <p className="form-error">{error}</p>}<button className="auth-submit" disabled={busy || (draft.length === 0 && !food.trim())}>{busy ? <LoaderCircle className="spin" size={16}/> : t("nutrition.saveMeal")}<Plus size={16}/></button></form></section></div>;
 }

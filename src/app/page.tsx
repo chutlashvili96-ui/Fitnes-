@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowRight, BarChart3, CalendarDays,
   ChevronDown, Dumbbell, Flame, Leaf, Menu, Plus,
@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { Language } from "@/lib/i18n";
+import { localDateString, localDayBounds } from "@/lib/local-date";
 import { WorkoutSection } from "@/components/sections/workout-section";
 import { NutritionSection } from "@/components/sections/nutrition-section";
 import { ProgressSection } from "@/components/sections/progress-section";
@@ -20,6 +21,8 @@ type NutritionTargets = { bmr: number | null; tdee: number | null; calories: num
 type NutritionTotals = { calories: number; protein_g: number; carbs_g: number; fat_g: number };
 type DashboardWorkout = { id: string; title: string; scheduled_for: string | null; workout_exercises?: { id: string }[] };
 type DashboardEntry = { id: string; measured_at: string; weight_kg: number | null };
+type WaterEntry = { id: string; amount_ml: number };
+type DashboardSession = { started_at: string; completed_at: string | null; workouts: { title: string } | null };
 const nav: { name: Section; key: string; icon: typeof Activity }[] = [
   { name: "Home", key: "nav.home", icon: Activity }, { name: "Workout", key: "nav.workout", icon: Dumbbell },
   { name: "Nutrition", key: "nav.nutrition", icon: Utensils }, { name: "Progress", key: "nav.progress", icon: BarChart3 },
@@ -35,28 +38,34 @@ export default function HomePage() {
   const [consumed, setConsumed] = useState<NutritionTotals | null>(null);
   const [nextWorkout, setNextWorkout] = useState<DashboardWorkout | null>(null);
   const [latestProgress, setLatestProgress] = useState<DashboardEntry | null>(null);
-  useEffect(() => {
+  const [waterEntries, setWaterEntries] = useState<WaterEntry[]>([]);
+  const [todayWorkout, setTodayWorkout] = useState<DashboardSession | null>(null);
+  const waterTarget = profile?.current_weight_kg ? Math.round(profile.current_weight_kg * 35 / 250) * 250 : 2000;
+  const refreshDashboard = useCallback(() => {
     let activeRequest = true;
-    void fetch("/api/profile").then(async (response) => {
-      if (!response.ok) return null;
-      return response.json() as Promise<{ profile: DashboardProfile; nutrition: NutritionTargets }>;
-    }).then((result) => {
-      if (activeRequest && result) { setProfile(result.profile); setNutrition(result.nutrition); }
-    }).catch(() => undefined);
-    void fetch("/api/nutrition").then(async (response) => response.ok ? response.json() as Promise<{ totals: NutritionTotals }> : null).then((result) => {
-      if (activeRequest && result) setConsumed(result.totals);
-    }).catch(() => undefined);
+    void fetch("/api/profile").then(async (response) => response.ok ? response.json() as Promise<{ profile: DashboardProfile; nutrition: NutritionTargets }> : null).then((result) => { if (activeRequest && result) { setProfile(result.profile); setNutrition(result.nutrition); } }).catch(() => undefined);
+    const dayBounds = localDayBounds();
+    void fetch(`/api/nutrition?date=${dayBounds.date}&from=${encodeURIComponent(dayBounds.from)}&to=${encodeURIComponent(dayBounds.to)}`).then(async (response) => response.ok ? response.json() as Promise<{ totals: NutritionTotals }> : null).then((result) => { if (activeRequest && result) setConsumed(result.totals); }).catch(() => undefined);
     void fetch("/api/workouts").then(async (response) => response.ok ? response.json() as Promise<{ workouts: DashboardWorkout[] }> : null).then((result) => {
       if (!activeRequest || !result) return;
-      const today = new Date().toISOString().slice(0, 10);
-      const upcoming = result.workouts.filter((workout) => !workout.scheduled_for || workout.scheduled_for >= today).sort((a, b) => (a.scheduled_for ?? "9999").localeCompare(b.scheduled_for ?? "9999"));
-      setNextWorkout(upcoming[0] ?? null);
+      const today = localDateString();
+      setNextWorkout(result.workouts.filter((workout) => !workout.scheduled_for || workout.scheduled_for >= today).sort((a, b) => (a.scheduled_for ?? "9999").localeCompare(b.scheduled_for ?? "9999"))[0] ?? null);
     }).catch(() => undefined);
-    void fetch("/api/progress").then(async (response) => response.ok ? response.json() as Promise<{ entries: DashboardEntry[] }> : null).then((result) => {
-      if (activeRequest && result) setLatestProgress(result.entries.find((entry) => entry.weight_kg !== null) ?? result.entries[0] ?? null);
+    void fetch("/api/progress").then(async (response) => response.ok ? response.json() as Promise<{ entries: DashboardEntry[] }> : null).then((result) => { if (activeRequest && result) setLatestProgress(result.entries.find((entry) => entry.weight_kg !== null) ?? result.entries[0] ?? null); }).catch(() => undefined);
+    void fetch(`/api/water?date=${dayBounds.date}`).then(async (response) => response.ok ? response.json() as Promise<{ entries: WaterEntry[] }> : null).then((result) => { if (activeRequest && result) setWaterEntries(result.entries); }).catch(() => undefined);
+    void fetch("/api/workout-sessions").then(async (response) => response.ok ? response.json() as Promise<{ sessions: DashboardSession[] }> : null).then((result) => {
+      if (!activeRequest || !result) return;
+      const today = localDateString();
+      setTodayWorkout(result.sessions.find((session) => new Date(session.started_at).toLocaleDateString("en-CA") === today) ?? null);
     }).catch(() => undefined);
     return () => { activeRequest = false; };
   }, []);
+  useEffect(() => {
+    const cancelRequest = refreshDashboard();
+    const onChange = () => { cancelRequest(); refreshDashboard(); };
+    window.addEventListener("formai:data-change", onChange);
+    return () => { cancelRequest(); window.removeEventListener("formai:data-change", onChange); };
+  }, [refreshDashboard]);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "home.morning" : hour < 18 ? "home.afternoon" : "home.evening";
   const activeKey = active === "Settings" ? "nav.settings" : nav.find((item) => item.name === active)?.key ?? "nav.home";
@@ -95,9 +104,10 @@ export default function HomePage() {
           {active === "Home" ? <>
             <div className="overview-heading"><div><h2>{t("home.glance")}</h2><p>{t("home.targets")}</p></div><button className="quiet-link" onClick={() => setActive("Progress")}>{t("home.viewProgress")} <ArrowRight size={15}/></button></div>
             <div className="metric-grid">
-              <article className="metric-card calorie-card"><div className="metric-head"><span>{t("home.energy")}</span><span className="metric-icon"><Flame size={16}/></span></div><div className="metric-empty"><div className="ring"><div className="ring-center"><Flame size={21}/></div></div><div><strong>{number(nutrition?.calories)} <small>kcal</small></strong><p>{nutrition?.calories ? t("home.estimatedTarget") : t(nutrition?.reason === "adult_profile_required" ? "home.adultTargetNotice" : nutrition?.reason ? "home.moreDetails" : "home.setTarget")}</p></div></div>{nutrition?.calories && <><div className="calorie-details"><span>{t("home.bmr")} <b>{number(nutrition.bmr)}</b></span><span>{t("home.tdeeEstimate")} <b>{number(nutrition.tdee)}</b></span></div><p className="calorie-note">{t("home.estimateNote")}</p></>}<div className="metric-foot"><span>{t("home.consumed")} <b>{number(consumed?.calories)}</b></span><span>{t("home.goal")} <b>{number(nutrition?.calories)}</b></span></div></article>
+              <article className="metric-card calorie-card"><div className="metric-head"><span>{t("home.energy")}</span><span className="metric-icon"><Flame size={16}/></span></div><div className="metric-empty"><div className="ring"><div className="ring-center"><Flame size={21}/></div></div><div><strong>{number(nutrition?.calories)} <small>kcal</small></strong><p>{nutrition?.calories ? t("home.estimatedTarget") : t(nutrition?.reason === "adult_profile_required" ? "home.adultTargetNotice" : nutrition?.reason ? "home.moreDetails" : "home.setTarget")}</p></div></div>{nutrition?.calories && <><div className="calorie-details"><span>{t("home.bmr")} <b>{number(nutrition.bmr)}</b></span><span>{t("home.tdeeEstimate")} <b>{number(nutrition.tdee)}</b></span></div><p className="calorie-note">{t("home.estimateNote")}</p></>}<div className="metric-foot"><span>{t("home.consumed")} <b>{number(consumed?.calories)}</b></span><span>{t("home.remaining")} <b>{number(nutrition?.calories == null ? null : Math.max(0, nutrition.calories - (consumed?.calories ?? 0)))}</b></span></div></article>
               <article className="metric-card"><div className="metric-head"><span>{t("home.macros")}</span><span className="metric-icon"><Leaf size={16}/></span></div><div className="macro-list"><Macro label={t("home.protein")} color="green" hint={t("home.macroHint")} target={nutrition?.protein_g} amount={consumed?.protein_g} format={number}/><Macro label={t("home.carbs")} color="yellow" hint={t("home.macroHint")} target={nutrition?.carbs_g} amount={consumed?.carbs_g} format={number}/><Macro label={t("home.fat")} color="orange" hint={t("home.macroHint")} target={nutrition?.fat_g} amount={consumed?.fat_g} format={number}/></div><button className="card-link" onClick={() => setActive("Nutrition")}>{t("home.openNutrition")} <ArrowRight size={14}/></button></article>
-              <article className="metric-card activity-card"><div className="metric-head"><span>{t("home.activity")}</span><span className="metric-icon"><Activity size={16}/></span></div><div className="activity-empty"><div className="activity-glyph"><Activity size={23}/></div>{latestProgress?.weight_kg ? <><strong>{number(latestProgress.weight_kg)} kg</strong><p>{t("home.currentWeight")}<br/>{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(`${latestProgress.measured_at}T12:00:00`))}</p></> : <><strong>{t("home.makeToday")}</strong><p>{t("home.movement")}<br/>{t("home.smallStep")}</p></>}</div><button className="card-link" onClick={() => setActive("Progress")}>{t("home.addCheckin")} <ArrowRight size={14}/></button></article>
+              <article className="metric-card activity-card"><div className="metric-head"><span>{t("home.activity")}</span><span className="metric-icon"><Activity size={16}/></span></div><div className="activity-empty"><div className="activity-glyph"><Activity size={23}/></div>{todayWorkout ? <><strong>{todayWorkout.completed_at ? t("home.workoutDone") : t("home.workoutInProgress")}</strong><p>{todayWorkout.workouts?.title ?? t("workout.session")}<br/>{new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(new Date(todayWorkout.started_at))}</p></> : latestProgress?.weight_kg ? <><strong>{number(latestProgress.weight_kg)} kg</strong><p>{t("home.currentWeight")}<br/>{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(`${latestProgress.measured_at}T12:00:00`))}</p></> : <><strong>{t("home.makeToday")}</strong><p>{t("home.movement")}<br/>{t("home.smallStep")}</p></>}</div><button className="card-link" onClick={() => setActive(todayWorkout && !todayWorkout.completed_at ? "Workout" : "Progress")}>{todayWorkout && !todayWorkout.completed_at ? t("home.openWorkout") : t("home.addCheckin")} <ArrowRight size={14}/></button></article>
+              <WaterCard entries={waterEntries} target={waterTarget} format={number} t={t} onUpdated={() => window.dispatchEvent(new Event("formai:data-change"))}/>
             </div>
 
             <div className="lower-grid">
@@ -112,6 +122,17 @@ export default function HomePage() {
       </section>
     </main>
   );
+}
+
+function WaterCard({ entries, target, format, t, onUpdated }: { entries: WaterEntry[]; target: number; format: (value: number) => string; t: (key: string) => string; onUpdated: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const total = entries.reduce((sum, entry) => sum + Number(entry.amount_ml), 0);
+  const addWater = async (amount_ml: number) => {
+    setBusy(true);
+    try { const response = await fetch("/api/water", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount_ml, logged_on: localDateString() }) }); if (response.ok) onUpdated(); }
+    finally { setBusy(false); }
+  };
+  return <article className="metric-card water-card"><div className="metric-head"><span>{t("water.title")}</span><span className="metric-icon">◉</span></div><strong className="water-total">{format(total)} <small>/ {format(target)} ml</small></strong><div className="target-track"><span style={{ width: `${Math.min(100, Math.round(total / target * 100))}%` }}/></div><p className="water-remaining">{format(Math.max(0, target - total))} ml {t("water.remaining")}</p><div className="water-actions"><button disabled={busy} onClick={() => void addWater(250)}>+250</button><button disabled={busy} onClick={() => void addWater(500)}>+500</button></div></article>;
 }
 
 function Macro({ label, color, hint, target, amount, format }: { label: string; color: string; hint: string; target?: number | null; amount?: number; format: (value: number | null | undefined) => string }) {

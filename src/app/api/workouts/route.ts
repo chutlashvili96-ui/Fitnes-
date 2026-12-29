@@ -6,6 +6,7 @@ const workoutSchema = z.object({
   scheduled_for: z.string().date().nullable(),
   notes: z.string().trim().max(1000).optional().default(""),
   exercises: z.array(z.object({
+    exercise_id: z.string().uuid().nullable().optional(),
     exercise_name: z.string().trim().min(1).max(120),
     target_sets: z.coerce.number().int().min(1).max(20),
     target_reps: z.string().trim().min(1).max(30),
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     }).select("id,title,scheduled_for,notes,created_at").single();
     if (error) throw error;
     const { data: exerciseRows, error: exerciseError } = await context.supabase.from("workout_exercises").insert(exercises.map((exercise, sort_order) => ({
-      user_id: context.user.id, workout_id: workout.id, ...exercise, sort_order,
+      user_id: context.user.id, workout_id: workout.id, ...exercise, exercise_id: exercise.exercise_id ?? null, sort_order,
     }))).select("id,exercise_name,sort_order,target_sets,target_reps,rest_seconds,technique");
     if (exerciseError) {
       await context.supabase.from("workouts").delete().eq("id", workout.id).eq("user_id", context.user.id);

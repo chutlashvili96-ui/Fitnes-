@@ -1,8 +1,8 @@
-import { GoogleGenAI, type Schema } from "@google/genai";
+import { GoogleGenAI, type Part, type Schema } from "@google/genai";
 
 const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 
-export async function generateStructured<T>(prompt: string, schema: Schema): Promise<T> {
+export async function generateStructured<T>(prompt: string, schema: Schema, image?: { mimeType: string; data: string }): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Gemini is not configured. Add GEMINI_API_KEY on the server.");
   const ai = new GoogleGenAI({ apiKey });
@@ -11,7 +11,7 @@ export async function generateStructured<T>(prompt: string, schema: Schema): Pro
     try {
       const response = await ai.models.generateContent({
         model,
-        contents: prompt,
+        contents: image ? [{ text: prompt }, { inlineData: { mimeType: image.mimeType, data: image.data } }] satisfies Part[] : prompt,
         config: { responseMimeType: "application/json", responseSchema: schema },
       });
       if (!response.text) throw new Error("Gemini returned an empty response.");
