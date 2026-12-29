@@ -131,7 +131,7 @@ export default function HomePage() {
           <div className="top-actions"><span className="date-pill"><CalendarDays size={15}/> {new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(new Date())}</span><label className="language-select-wrap"><span className="sr-only">{t("language.label")}</span><select className="language-select" value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label={t("language.label")}><option value="en">EN</option><option value="ka">ქარ</option><option value="de">DE</option></select></label><button className="mobile-profile-shortcut" type="button" onClick={() => setActive("Profile")} aria-label={t("nav.profile")}><UserRound size={18}/></button></div>
         </header>
 
-        <div className={`content ${active === "Home" ? "dashboard-content" : ""}`}>
+        <div className={`content ${active === "Home" ? "dashboard-content" : ""} ${active === "AI Coach" ? "coach-content" : ""}`}>
           {active === "Home" ? <DashboardHome
             t={t}
             locale={locale}

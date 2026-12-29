@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Dumbbell, LoaderCircle, MessageCircle, Plus, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, Dumbbell, History, LoaderCircle, MessageCircle, MoonStar, Plus, Send, Sparkles, Utensils, Weight } from "lucide-react";
 
 type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 type SuggestedWorkout = { title: string; exercises: { exercise_id: string; exercise_name: string; target_sets: number; target_reps: string; rest_seconds: number; technique: string }[] };
@@ -11,8 +11,11 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
   const [conversations, setConversations] = useState<Conversation[]>([]); const [selected, setSelected] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]); const [text, setText] = useState("");
   const [consented, setConsented] = useState(false); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const [conversationLoading, setConversationLoading] = useState(false);
   const [applying, setApplying] = useState<string | null>(null); const [savedSuggestion, setSavedSuggestion] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const compose = useRef<HTMLTextAreaElement>(null);
   const loadConversations = useCallback(async () => {
     const response = await fetch("/api/ai/coach"); const data = await response.json();
     if (!response.ok) throw new Error(); setConversations(data.conversations); setConsented(data.consented);
@@ -20,9 +23,11 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
   }, []);
   const openConversation = useCallback(async (id: string | null) => {
     setSelected(id); setMessages([]); setError("");
-    if (!id) return;
+    if (!id) { setConversationLoading(false); return; }
+    setConversationLoading(true);
     try { const response = await fetch(`/api/ai/coach?conversation_id=${encodeURIComponent(id)}`); const data = await response.json(); if (!response.ok) throw new Error(); setMessages(data.messages); }
     catch { setError(t("coach.loadError")); }
+    finally { setConversationLoading(false); }
   }, [t]);
   useEffect(() => {
     let active = true;
@@ -34,11 +39,12 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
   }, [loadConversations, openConversation, t]);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const message = text.trim(); if (!message || busy) return;
+  async function sendMessage(value = text) {
+    const message = value.trim(); if (!message || busy || loading || conversationLoading || !consented) return;
     setBusy(true); setError("");
     const optimistic: Message = { id: `pending-${Date.now()}`, role: "user", content: message, context_labels: [], created_at: new Date().toISOString() };
     setMessages((current) => [...current, optimistic]); setText("");
+    if (compose.current) compose.current.style.height = "auto";
     try {
       const response = await fetch("/api/ai/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, conversation_id: selected }) });
       const data = await response.json();
@@ -53,6 +59,18 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
     } finally { setBusy(false); }
   }
 
+  function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); void sendMessage();
+  }
+
+  const quickActions = [
+    { key: "workout", icon: Dumbbell },
+    { key: "nutrition", icon: Utensils },
+    { key: "progress", icon: Weight },
+    { key: "meal", icon: Sparkles },
+    { key: "recovery", icon: MoonStar },
+  ] as const;
+
   async function saveSuggestedWorkout(message: Message) {
     const suggestion = message.suggested_workout;
     if (!suggestion || applying) return;
@@ -65,11 +83,32 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
     finally { setApplying(null); }
   }
 
-  return <div className="coach-layout"><aside className="conversation-panel"><button className="secondary-button new-chat" onClick={() => { setSelected(null); setMessages([]); setError(""); }}><Plus size={15}/>{t("coach.newConversation")}</button><div className="conversation-list">{conversations.map((conversation) => <button key={conversation.id} className={`conversation-item ${selected === conversation.id ? "active" : ""}`} onClick={() => void openConversation(conversation.id)}><MessageCircle size={14}/><span>{conversation.title}</span></button>)}</div></aside>
-    <section className="coach-chat"><header className="coach-chat-head"><div className="coach-avatar"><Sparkles size={17}/></div><div><strong>{t("coach.chatTitle")}</strong><span>{t("coach.chatSubtitle")}</span></div><span className="coach-private"><ShieldCheck size={14}/>{t("coach.private")}</span></header>
+  return <div className={`coach-layout ${historyOpen ? "history-open" : ""}`}>
+    {historyOpen && <aside className="conversation-panel"><div className="history-panel-head"><span>{t("coach.historyTitle")}</span><button type="button" className="history-close" onClick={() => setHistoryOpen(false)} aria-label={t("coach.closeHistory")}>×</button></div><button className="secondary-button new-chat" onClick={() => { setSelected(null); setMessages([]); setError(""); setHistoryOpen(false); }}><Plus size={15}/>{t("coach.newConversation")}</button><div className="conversation-list">{conversations.length ? conversations.map((conversation) => <button key={conversation.id} className={`conversation-item ${selected === conversation.id ? "active" : ""}`} onClick={() => { void openConversation(conversation.id); setHistoryOpen(false); }}><MessageCircle size={14}/><span>{conversation.title}</span></button>) : <p className="history-empty">{t("coach.historyEmpty")}</p>}</div></aside>}
+    <section className="coach-chat"><header className="coach-chat-head"><div className="coach-avatar"><Sparkles size={19}/></div><div className="coach-heading-copy"><strong>{t("coach.chatTitle")}</strong><span>{t("coach.personalTrainer")}</span></div><span className={`coach-ready ${consented ? "ready" : "setup"}`}><i/>{consented ? t("coach.ready") : t("coach.setupNeeded")}</span><button type="button" className="coach-history-button" onClick={() => setHistoryOpen((open) => !open)} aria-label={t("coach.historyTitle")} aria-expanded={historyOpen}><History size={15}/><span>{t("coach.historyTitle")}</span><b>{conversations.length}</b></button></header>
       {!consented && !loading && <div className="consent-warning">{t("coach.consentRequired")} <a href="/onboarding">{t("coach.openProfile")}</a></div>}
-      <div className="chat-messages" role="log" aria-live="polite" aria-busy={busy || loading}>{loading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : messages.length === 0 ? <div className="chat-empty"><span><Sparkles size={20}/></span><strong>{t("coach.emptyTitle")}</strong><p>{t("coach.emptyBody")}</p></div> : messages.map((message) => <article className={`chat-message ${message.role}`} key={message.id}><div className="chat-role">{message.role === "assistant" ? t("coach.chatTitle") : t("coach.you")}</div><p>{message.content}</p>{message.context_labels?.length > 0 && <div className="context-tags">{message.context_labels.map((label) => <span key={label}>{label}</span>)}</div>}{message.role === "assistant" && message.suggested_workout && <div className="coach-workout-suggestion"><div className="coach-suggestion-title"><Dumbbell size={15}/><strong>{message.suggested_workout.title}</strong></div><div className="coach-suggestion-exercises">{message.suggested_workout.exercises.map((exercise) => <span key={exercise.exercise_id}>{exercise.exercise_name} <small>{exercise.target_sets} × {exercise.target_reps}</small></span>)}</div><button className="secondary-button" disabled={applying === message.id || savedSuggestion === message.id} onClick={() => void saveSuggestedWorkout(message)}>{savedSuggestion === message.id ? <CheckCircle2 size={14}/> : applying === message.id ? <LoaderCircle className="spin" size={14}/> : <Plus size={14}/>} {savedSuggestion === message.id ? t("coach.appliedWorkout") : t("coach.applyWorkout")}</button></div>}</article>)}{busy && <div className="chat-thinking"><LoaderCircle className="spin" size={15}/>{t("coach.thinking")}</div>}<div ref={bottom}/></div>
+      <div className="chat-messages" role="log" aria-live="polite" aria-busy={busy || loading || conversationLoading}>{loading || conversationLoading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : messages.length === 0 ? <div className="chat-empty"><span><Sparkles size={21}/></span><strong>{t("coach.emptyTitle")}</strong><p>{t("coach.emptyBody")}</p><div className="coach-quick-actions">{quickActions.map(({ key, icon: Icon }) => <button type="button" key={key} disabled={!consented || busy} onClick={() => void sendMessage(t(`coach.prompt.${key}`))}><Icon size={15}/>{t(`coach.quick.${key}`)}</button>)}</div></div> : messages.map((message) => <article className={`chat-message ${message.role}`} key={message.id}>{message.role === "assistant" && <span className="message-avatar"><Sparkles size={13}/></span>}<div className="chat-message-content"><div className="chat-role">{message.role === "assistant" ? t("coach.chatTitle") : t("coach.you")}</div><MessageContent content={message.content}/>{message.context_labels?.length > 0 && <div className="context-tags">{message.context_labels.map((label) => <span key={label}>{label}</span>)}</div>}{message.role === "assistant" && message.suggested_workout && <div className="coach-workout-suggestion"><div className="coach-suggestion-title"><Dumbbell size={15}/><strong>{message.suggested_workout.title}</strong></div><div className="coach-suggestion-exercises">{message.suggested_workout.exercises.map((exercise) => <span key={exercise.exercise_id}>{exercise.exercise_name} <small>{exercise.target_sets} × {exercise.target_reps}</small></span>)}</div><button className="secondary-button" disabled={applying === message.id || savedSuggestion === message.id} onClick={() => void saveSuggestedWorkout(message)}>{savedSuggestion === message.id ? <CheckCircle2 size={14}/> : applying === message.id ? <LoaderCircle className="spin" size={14}/> : <Plus size={14}/>} {savedSuggestion === message.id ? t("coach.appliedWorkout") : t("coach.applyWorkout")}</button></div>}<time dateTime={message.created_at}>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time></div></article>)}{busy && <div className="chat-thinking"><span className="typing-indicator"><i/><i/><i/></span>{t("coach.thinking")}</div>}<div ref={bottom}/></div>
+      {!loading && !conversationLoading && messages.length > 0 && <div className="coach-quick-actions compact">{quickActions.map(({ key, icon: Icon }) => <button type="button" key={key} disabled={!consented || busy} onClick={() => void sendMessage(t(`coach.prompt.${key}`))}><Icon size={14}/>{t(`coach.quick.${key}`)}</button>)}</div>}
       {error && <div className="chat-error" role="alert">{error}</div>}
-      <form className="chat-compose" onSubmit={send}><textarea rows={2} value={text} onChange={(event) => setText(event.target.value)} maxLength={3000} placeholder={t("coach.messageHint")} disabled={busy || loading || !consented}/><button disabled={busy || loading || !consented || !text.trim()} aria-label={t("coach.send")}><Send size={17}/></button><small>{t("coach.disclaimer")}</small></form>
+      <form className="chat-compose" onSubmit={send}><div className="chat-compose-shell"><textarea ref={compose} rows={1} value={text} onChange={(event) => { setText(event.target.value); event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 150)}px`; }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!busy && text.trim()) void sendMessage(); } }} maxLength={3000} aria-label={t("coach.messageHint")} placeholder={t("coach.messageHint")} disabled={busy || loading || conversationLoading || !consented}/><button disabled={busy || loading || conversationLoading || !consented || !text.trim()} aria-label={t("coach.send")}>{busy ? <LoaderCircle className="spin" size={18}/> : <Send size={18}/>}</button></div><small>{t("coach.disclaimer")}</small></form>
     </section></div>;
+}
+
+function MessageContent({ content }: { content: string }) {
+  const inline = (text: string) => text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    return part;
+  });
+  return <div className="message-formatted">{content.split("\n").map((line, index) => {
+    const value = line.trim();
+    if (!value) return <div className="message-line-space" key={index}/>;
+    const heading = value.match(/^#{1,3}\s+(.+)$/);
+    if (heading) return <h4 key={index}>{inline(heading[1])}</h4>;
+    const bullet = value.match(/^[-*]\s+(.+)$/);
+    if (bullet) return <div className="message-list-item" key={index}><i/>{inline(bullet[1])}</div>;
+    const ordered = value.match(/^\d+[.)]\s+(.+)$/);
+    if (ordered) return <div className="message-list-item numbered" key={index}><i>{value.match(/^\d+/)?.[0]}</i>{inline(ordered[1])}</div>;
+    return <p key={index}>{inline(value)}</p>;
+  })}</div>;
 }

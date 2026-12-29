@@ -156,6 +156,24 @@ const featureMessages: Record<Language, Record<string, string>> = {
   },
 };
 
+const coachUiMessages: Record<Language, Record<string, string>> = {
+  en: {
+    "coach.personalTrainer": "Your Personal AI Trainer", "coach.ready": "Ready to coach", "coach.setupNeeded": "Setup needed", "coach.historyTitle": "History", "coach.closeHistory": "Close chat history", "coach.historyEmpty": "Your saved conversations will appear here.",
+    "coach.quick.workout": "Create a workout", "coach.quick.nutrition": "Analyze my nutrition", "coach.quick.progress": "Analyze my progress", "coach.quick.meal": "Suggest a meal", "coach.quick.recovery": "Recovery advice",
+    "coach.prompt.workout": "Create a workout plan based on my goals, experience, schedule, and available equipment.", "coach.prompt.nutrition": "Review my saved nutrition records and suggest practical improvements. If records are missing, tell me what would help.", "coach.prompt.progress": "Review my saved progress and training history. Summarize what the data shows without assuming missing values.", "coach.prompt.meal": "Suggest a meal that fits my saved nutrition preferences and goals.", "coach.prompt.recovery": "Help me think through recovery using my saved check-in and training data. Keep it general and tell me when I should seek professional advice.",
+  },
+  ka: {
+    "coach.personalTrainer": "შენი პირადი AI მწვრთნელი", "coach.ready": "მზადაა დახმარებისთვის", "coach.setupNeeded": "საჭიროა გამართვა", "coach.historyTitle": "ისტორია", "coach.closeHistory": "საუბრის ისტორიის დახურვა", "coach.historyEmpty": "შენახული საუბრები აქ გამოჩნდება.",
+    "coach.quick.workout": "ვარჯიშის შედგენა", "coach.quick.nutrition": "ჩემი კვების ანალიზი", "coach.quick.progress": "ჩემი პროგრესის ანალიზი", "coach.quick.meal": "კვების შეთავაზება", "coach.quick.recovery": "აღდგენის რჩევა",
+    "coach.prompt.workout": "შემიდგინე ვარჯიშის გეგმა ჩემი მიზნების, გამოცდილების, განრიგისა და ხელმისაწვდომი აღჭურვილობის მიხედვით.", "coach.prompt.nutrition": "გადახედე ჩემს შენახულ კვების ჩანაწერებს და შემომთავაზე პრაქტიკული გაუმჯობესებები. თუ ჩანაწერები აკლია, მითხარი რა ინფორმაცია დაგეხმარება.", "coach.prompt.progress": "გადახედე ჩემს შენახულ პროგრესსა და ვარჯიშის ისტორიას. შეაჯამე მხოლოდ ის, რასაც მონაცემები აჩვენებს და ნუ ივარაუდებ გამოტოვებულ მნიშვნელობებს.", "coach.prompt.meal": "შემომთავაზე კვება, რომელიც ჩემს შენახულ კვების პრეფერენციებსა და მიზნებს შეესაბამება.", "coach.prompt.recovery": "დამეხმარე აღდგენაზე დაფიქრებაში ჩემი შენახული შეფასებისა და ვარჯიშის მონაცემების გათვალისწინებით. მიპასუხე ზოგადად და მითხარი, როდის მივმართო შესაბამის სპეციალისტს.",
+  },
+  de: {
+    "coach.personalTrainer": "Dein persönlicher KI-Trainer", "coach.ready": "Bereit", "coach.setupNeeded": "Einrichtung erforderlich", "coach.historyTitle": "Verlauf", "coach.closeHistory": "Chatverlauf schließen", "coach.historyEmpty": "Deine gespeicherten Gespräche erscheinen hier.",
+    "coach.quick.workout": "Training erstellen", "coach.quick.nutrition": "Ernährung analysieren", "coach.quick.progress": "Fortschritt analysieren", "coach.quick.meal": "Mahlzeit vorschlagen", "coach.quick.recovery": "Regenerationstipps",
+    "coach.prompt.workout": "Erstelle einen Trainingsplan passend zu meinen Zielen, meiner Erfahrung, meinem Zeitplan und der verfügbaren Ausrüstung.", "coach.prompt.nutrition": "Prüfe meine gespeicherten Ernährungseinträge und schlage praktische Verbesserungen vor. Falls Einträge fehlen, sag mir, welche Angaben hilfreich wären.", "coach.prompt.progress": "Prüfe meinen gespeicherten Fortschritt und Trainingsverlauf. Fasse zusammen, was die Daten zeigen, ohne fehlende Werte anzunehmen.", "coach.prompt.meal": "Schlage eine Mahlzeit vor, die zu meinen gespeicherten Ernährungspräferenzen und Zielen passt.", "coach.prompt.recovery": "Hilf mir, meine Regeneration anhand meiner gespeicherten Check-ins und Trainingsdaten einzuschätzen. Bleib allgemein und nenne mir, wann ich professionellen Rat einholen sollte.",
+  },
+};
+
 export function translate(language: Language, key: string): string {
-  return messages[language][key] ?? authMessages[language][key] ?? dashboardMessages[language][key] ?? featureMessages[language][key] ?? messages.en[key] ?? authMessages.en[key] ?? dashboardMessages.en[key] ?? featureMessages.en[key] ?? key;
+  return messages[language][key] ?? authMessages[language][key] ?? dashboardMessages[language][key] ?? featureMessages[language][key] ?? coachUiMessages[language][key] ?? messages.en[key] ?? authMessages.en[key] ?? dashboardMessages.en[key] ?? featureMessages.en[key] ?? coachUiMessages.en[key] ?? key;
 }
