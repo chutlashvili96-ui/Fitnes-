@@ -55,7 +55,7 @@ export default function OnboardingPage() {
                 training_days: String(profile.training_days ?? "3"),
                 training_location: String(profile.training_location ?? "gym"),
                 equipment: joined(profile.equipment), injuries: joined(profile.injuries), limitations: joined(profile.limitations),
-                language: String(preferences.language ?? language) as Language,
+                language: String(preferences.language ?? current.language) as Language,
                 dietary_preferences: joined(preferences.dietary_preferences), allergies: joined(preferences.allergies),
                 food_restrictions: joined(preferences.food_restrictions), disliked_foods: joined(preferences.disliked_foods),
                 meals_per_day: String(preferences.meals_per_day ?? "3"), consent: Boolean(preferences.ai_data_consent_at),
@@ -69,7 +69,9 @@ export default function OnboardingPage() {
       }
     })();
     return () => { active = false; };
-  }, [language, setLanguage]);
+  // Load once: re-running on a language change would overwrite unsaved answers.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function split(value: string) { return value.split(",").map((part) => part.trim()).filter(Boolean); }
   function advanceStep() {
     const currentStep = formRef.current?.querySelector< HTMLFieldSetElement >(`[data-onboarding-step="${step}"]`);

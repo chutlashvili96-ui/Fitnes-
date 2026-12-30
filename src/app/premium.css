@@ -1,0 +1,74 @@
+/* FORM AI premium dark layer. Loaded last; tokens first, then the three key screens. */
+:root[data-theme="dark"] {
+  --color-canvas: #090b10;
+  --color-bg: #090b10;
+  --color-surface: #191f2b;
+  --color-surface-raised: #1d2432;
+  --color-surface-inset: #121620;
+  --color-ink: #f8fafc;
+  --color-muted: #929baa;
+  --color-subtle: #7f8899;
+  --color-line: #272e3a;
+  --color-accent: #a3e635;
+  --color-accent-bright: #a3e635;
+  --focus-ring: 0 0 0 3px rgba(163, 230, 53, 0.35);
+}
+
+/* Progress */
+:root[data-theme="dark"] .progress-hero { display: grid; gap: 14px; padding: 22px; border-radius: 24px; }
+:root[data-theme="dark"] .progress-hero-value { display: flex; align-items: baseline; gap: 8px; }
+:root[data-theme="dark"] .progress-hero-value strong { font-size: clamp(56px, 12vw, 76px); font-weight: 300; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] .progress-hero-value span { color: var(--color-muted); font-size: 16px; }
+:root[data-theme="dark"] .progress-hero-change { margin: -6px 0 0; color: var(--color-accent); font-size: 13px; }
+:root[data-theme="dark"] .progress-hero .weight-chart { height: 220px; }
+:root[data-theme="dark"] .metric-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+:root[data-theme="dark"] .metric-tabs button,
+:root[data-theme="dark"] .progress-hero .progress-range button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--color-muted); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+:root[data-theme="dark"] .metric-tabs button { padding: 0 14px; border: 1px solid var(--color-line); }
+:root[data-theme="dark"] .metric-tabs button.selected { border-color: var(--color-accent); color: var(--color-accent); }
+:root[data-theme="dark"] .progress-hero .progress-range { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px; background: var(--color-surface-inset); }
+:root[data-theme="dark"] .progress-hero .progress-range button.selected { background: var(--color-line); color: var(--color-ink); }
+
+/* Nutrition: one large ring, quiet macro tiles */
+:root[data-theme="dark"] .nutrition-overview { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+:root[data-theme="dark"] .calorie-summary { padding: 24px; border-radius: 24px; }
+:root[data-theme="dark"] .calorie-summary-body { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+:root[data-theme="dark"] .nutrition-calorie-ring { width: 220px; height: 220px; flex: none; margin: 0; }
+:root[data-theme="dark"] .nutrition-calorie-ring strong { font-size: 52px; font-weight: 300; font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] .calorie-summary-copy { text-align: center; justify-items: center; }
+:root[data-theme="dark"] .nutrition-macro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+:root[data-theme="dark"] .nutrition-macro-card { padding: 14px; border-radius: 18px; }
+
+/* AI coach: calm conversation, replies read as plain text */
+:root[data-theme="dark"] .coach-layout .coach-chat { border: 0; background: transparent; box-shadow: none; }
+:root[data-theme="dark"] .coach-layout .coach-chat-head { border-radius: 20px; background: var(--color-surface-inset); }
+:root[data-theme="dark"] .coach-chat .chat-message { font-size: 14px; line-height: 1.7; }
+:root[data-theme="dark"] .coach-chat .chat-message p { font-size: 14px; line-height: 1.7; }
+:root[data-theme="dark"] .coach-chat .chat-message.assistant .chat-message-content { border: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+:root[data-theme="dark"] .coach-chat .chat-message.user .chat-message-content { border: 0; border-radius: 20px 20px 6px 20px; background: var(--color-surface); color: var(--color-ink); }
+:root[data-theme="dark"] .coach-chat .chat-compose-shell { align-items: center; padding: 6px 6px 6px 18px; border-radius: 28px; background: var(--color-surface-inset); }
+:root[data-theme="dark"] .coach-chat .chat-compose-shell textarea { border: 0; background: transparent; font-size: 14px; box-shadow: none; }
+:root[data-theme="dark"] .coach-chat .chat-compose-shell button { width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent); color: #090b10; }
+:root[data-theme="dark"] .coach-chat .coach-quick-actions button { min-height: 40px; border-radius: 999px; font-size: 12px; }
+
+/* Strength analytics */
+.training-card { grid-column: 1 / -1; display: grid; gap: 14px; padding: 20px; border: 1px solid var(--color-line); border-radius: 22px; background: var(--color-surface); color: var(--color-ink); }
+.training-card h2, .training-card p { margin: 0; }
+.training-card p { color: var(--color-muted); font-size: 12px; }
+.training-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.training-stats div { display: grid; gap: 4px; padding: 14px; border-radius: 16px; background: var(--color-surface-inset); }
+.training-stats span, .training-record span { color: var(--color-muted); font-size: 12px; }
+.training-stats strong { font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.training-record { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-line); font-size: 14px; }
+.training-record div { display: grid; gap: 2px; }
+.training-record div:last-child { justify-items: end; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+/* globals.css hides the bottom bar with a more specific selector; restore it on phones. */
+@media (max-width: 700px) {
+  :root[data-theme="dark"] .mobile-bottom-nav { display: grid; left: 0; right: 0; margin-inline: auto; transform: none; }
+}
+
+:root[data-theme="dark"] .coach-chat .chat-message.user .chat-message-content :is(.message-formatted, p, h4, strong, div) { color: var(--color-ink); }
+:root[data-theme="dark"] .coach-chat .message-list-item:not(.numbered) > i { flex: none; width: 6px; height: 6px; min-width: 6px; margin-top: 9px; padding: 0; border-radius: 50%; background: var(--color-accent); }
