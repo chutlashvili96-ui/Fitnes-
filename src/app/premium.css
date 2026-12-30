@@ -79,3 +79,9 @@
 .set-remove { margin-left: 6px; min-width: 28px; min-height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--color-muted); font-size: 16px; cursor: pointer; }
 
 .exercise-draft select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 10px; border: 1px solid #272E3A; background: #121620; color: #F8FAFC; }
+
+@media (max-width: 760px) {
+  .onboarding-wrap { display: flex; flex-direction: column; gap: 24px; }
+  .onboarding-wrap > * { width: 100%; min-width: 0; }
+  .onboarding-intro h1 br { display: none; }
+}
