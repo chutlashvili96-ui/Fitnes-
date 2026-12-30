@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-type SessionRow = { id: string; workout_id: string | null; started_at: string; completed_at: string | null; notes: string | null; workouts: { title: string } | { title: string }[] | null; workout_sets: { id: string; workout_exercise_id: string | null; set_number: number; reps: number | null; weight_kg: number | null; effort_rating?: number | null; completed_at: string | null; workout_exercises?: { exercise_name: string } | null }[] };
+type SessionRow = { id: string; workout_id: string | null; started_at: string; completed_at: string | null; notes: string | null; workouts: { title: string } | { title: string }[] | null; workout_sets: { id: string; workout_exercise_id: string | null; set_number: number; reps: number | null; weight_kg: number | null; effort_rating?: number | null; exercise_name?: string | null; completed_at: string | null; workout_exercises?: { exercise_name: string } | null }[] };
 
 const startSchema = z.object({ workout_id: z.string().uuid() });
 const finishSchema = z.object({ session_id: z.string().uuid(), notes: z.string().trim().max(1000).optional().default("") });
@@ -11,15 +11,17 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: "Sign in to view workout history." }, { status: 401 });
-    const result = await supabase.from("workout_sessions").select("id,workout_id,started_at,completed_at,notes,workouts(title),workout_sets(id,workout_exercise_id,set_number,reps,weight_kg,effort_rating,completed_at,workout_exercises(exercise_name))").eq("user_id", user.id).order("started_at", { ascending: false }).limit(200);
-    let rows: SessionRow[];
-    if (result.error && /effort_rating|schema cache/i.test(result.error.message)) {
-      const fallback = await supabase.from("workout_sessions").select("id,workout_id,started_at,completed_at,notes,workouts(title),workout_sets(id,workout_exercise_id,set_number,reps,weight_kg,completed_at)").eq("user_id", user.id).order("started_at", { ascending: false }).limit(50);
-      if (fallback.error) throw fallback.error;
-      rows = (fallback.data ?? []) as unknown as SessionRow[];
-    } else {
-      if (result.error) throw result.error;
-      rows = (result.data ?? []) as unknown as SessionRow[];
+    // Newest columns first; older databases are missing some of them.
+    const setColumns = [
+      "id,workout_exercise_id,set_number,reps,weight_kg,effort_rating,completed_at,exercise_name,workout_exercises(exercise_name)",
+      "id,workout_exercise_id,set_number,reps,weight_kg,effort_rating,completed_at,workout_exercises(exercise_name)",
+      "id,workout_exercise_id,set_number,reps,weight_kg,completed_at,workout_exercises(exercise_name)",
+    ];
+    let rows: SessionRow[] = [];
+    for (const [attempt, columns] of setColumns.entries()) {
+      const result = await supabase.from("workout_sessions").select(`id,workout_id,started_at,completed_at,notes,workouts(title),workout_sets(${columns})`).eq("user_id", user.id).order("started_at", { ascending: false }).limit(200);
+      if (!result.error) { rows = (result.data ?? []) as unknown as SessionRow[]; break; }
+      if (attempt === setColumns.length - 1 || !/exercise_name|effort_rating|schema cache/i.test(result.error.message)) throw result.error;
     }
     const sessions = rows.map((session) => ({ ...session, workout_sets: (session.workout_sets ?? []).map((set) => ({ ...set, effort_rating: set.effort_rating ?? null })) }));
     return Response.json({ sessions, active: sessions.find((session) => !session.completed_at) ?? null });

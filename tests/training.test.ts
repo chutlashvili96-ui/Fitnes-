@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estimateOneRepMax, personalRecords, weekSummary } from "../src/lib/training.ts";
+import { alternatives, estimateOneRepMax, personalRecords, restAfter, setExerciseName, weekSummary } from "../src/lib/training.ts";
 import { usdaPortion } from "../src/lib/usda.ts";
 
 const set = (weight_kg: number, reps: number, name = "Bench") => ({ weight_kg, reps, completed_at: null, workout_exercises: { exercise_name: name } });
@@ -23,4 +23,19 @@ test("week summary ignores older and empty sessions", () => {
 });
 test("USDA per-100 g values scale to the serving", () => {
   assert.equal(usdaPortion(30, "g", { calories: 400, protein_g: 20, carbs_g: 50, fat_g: 12 }).calories, 120);
+});
+
+test("stored set name wins over the plan row", () => {
+  assert.equal(setExerciseName({ exercise_name: "Row", workout_exercises: { exercise_name: "Pulldown" } }), "Row");
+  assert.equal(setExerciseName({ workout_exercises: { exercise_name: "Pulldown" } }), "Pulldown");
+});
+test("superset rests only after its last exercise", () => {
+  const list = [{ id: "a", superset_group: 1, rest_seconds: 90 }, { id: "b", superset_group: 1, rest_seconds: 60 }, { id: "c", superset_group: null, rest_seconds: 45 }];
+  assert.equal(restAfter(list, "a"), 0);
+  assert.equal(restAfter(list, "b"), 60);
+  assert.equal(restAfter(list, "c"), 45);
+});
+test("alternatives share the primary muscle", () => {
+  const library = [{ id: "1", name: "Bench", muscle_groups: ["Chest"] }, { id: "2", name: "Push-up", muscle_groups: ["Chest"] }, { id: "3", name: "Squat", muscle_groups: ["Legs"] }];
+  assert.deepEqual(alternatives(library, "", "bench").map((item) => item.id), ["2"]);
 });

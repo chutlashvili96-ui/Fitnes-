@@ -74,3 +74,8 @@
 :root[data-theme="dark"] .coach-chat .message-list-item:not(.numbered) > i { flex: none; width: 6px; height: 6px; min-width: 6px; margin-top: 9px; padding: 0; border-radius: 50%; background: var(--color-accent); }
 
 .training-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+
+.superset-tag { margin-right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--color-line); color: var(--color-accent); font-size: 11px; font-style: normal; }
+.set-remove { margin-left: 6px; min-width: 28px; min-height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--color-muted); font-size: 16px; cursor: pointer; }
+
+.exercise-draft select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 10px; border: 1px solid #272E3A; background: #121620; color: #F8FAFC; }

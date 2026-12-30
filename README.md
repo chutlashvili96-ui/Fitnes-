@@ -31,7 +31,7 @@ For adult profiles with height, weight, and a supported sex value, BMR uses Miff
 
 1. Create a Supabase project.
 2. Copy the project URL and anon key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Apply the migrations in order using the Supabase SQL editor or Supabase CLI: `202612290001_initial_schema.sql`, then `202612290002_recovery_and_effort.sql`. They are additive and safe to rerun; they do not delete existing profile rows. The second migration adds private recovery check-ins and optional effort ratings for logged sets.
+3. Apply the migrations in order using the Supabase SQL editor or Supabase CLI: `202612290001_initial_schema.sql`, then `202612290002_recovery_and_effort.sql`, then `202612300003_supersets_and_set_names.sql`. They are additive and safe to rerun; they do not delete existing profile rows. The second migration adds private recovery check-ins and optional effort ratings for logged sets.
 4. Email/password sign-in must be enabled in Supabase Auth. Configure the production site URL and add `https://YOUR-DOMAIN/auth/callback` to the allowed redirect URLs so email confirmation can establish a session.
 5. The migration creates a private `progress-photos` bucket and owner-only database/storage policies. Keep the service role key server-only; this app does not need it for its user-owned requests.
 

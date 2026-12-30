@@ -28,3 +28,20 @@ export async function POST(request: Request) {
     return Response.json({ set: setData }, { status: 201 });
   } catch { return Response.json({ error: "Set could not be logged." }, { status: 500 }); }
 }
+
+export async function DELETE(request: Request) {
+  const id = z.string().uuid().safeParse(new URL(request.url).searchParams.get("id"));
+  if (!id.success) return Response.json({ error: "Set id is invalid." }, { status: 400 });
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return Response.json({ error: "Sign in before removing a set." }, { status: 401 });
+    const { data: set, error: lookupError } = await supabase.from("workout_sets").select("id,workout_sessions(completed_at)").eq("id", id.data).eq("user_id", user.id).maybeSingle();
+    if (lookupError) throw lookupError;
+    const session = set?.workout_sessions as unknown as { completed_at: string | null } | null | undefined;
+    if (!set || !session || session.completed_at) return Response.json({ error: "Only sets of the active workout can be removed." }, { status: 404 });
+    const { error } = await supabase.from("workout_sets").delete().eq("id", set.id).eq("user_id", user.id);
+    if (error) throw error;
+    return Response.json({ deleted: true });
+  } catch { return Response.json({ error: "Set could not be removed." }, { status: 500 }); }
+}
