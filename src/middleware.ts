@@ -24,6 +24,18 @@ export async function middleware(request: NextRequest) {
     destination.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(destination);
   }
+  // Signed in but no profile yet: finish onboarding before entering the app.
+  if (user && request.nextUrl.pathname === "/") {
+    const { data: profile, error } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
+    if (!error && !profile) {
+      const destination = request.nextUrl.clone();
+      destination.pathname = "/onboarding";
+      destination.search = "";
+      const redirect = NextResponse.redirect(destination);
+      response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      return redirect;
+    }
+  }
   return response;
 }
 

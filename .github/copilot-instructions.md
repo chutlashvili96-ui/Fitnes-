@@ -3,7 +3,7 @@
 ## Product and architecture
 - FORM AI is a Next.js 15 App Router fitness/nutrition app. The dashboard is a client-side section shell in `src/app/page.tsx`; reusable feature UI lives in `src/components/sections/` and `src/components/dashboard/`.
 - Browser actions call same-origin route handlers under `src/app/api/`. Keep provider credentials and data aggregation server-side; the browser Supabase client is for auth/preferences and user-scoped storage, not secrets.
-- Supabase is the system of record. Tables are user-scoped with RLS; server handlers use the public anon key plus the authenticated cookie session, and must filter records by the verified `user.id` even with RLS enabled. See `src/lib/supabase/server.ts`, `middleware.ts`, and `supabase/migrations/202612290001_initial_schema.sql`.
+- Supabase is the system of record. Tables are user-scoped with RLS; server handlers use the public anon key plus the authenticated cookie session, and must filter records by the verified `user.id` even with RLS enabled. See `src/lib/supabase/server.ts`, `src/middleware.ts`, and `supabase/migrations/202612290001_initial_schema.sql`.
 - Feature flow examples: `workout-section.tsx` → `/api/workouts*` and `/api/workout-sessions*`; `nutrition-section.tsx` → `/api/nutrition*`; recovery check-ins → `/api/recovery`; the dashboard refreshes on the `formai:data-change` window event.
 - External services are isolated behind server routes/helpers: Gemini in `src/lib/ai/gemini.ts` (structured output), USDA FoodData Central in `/api/nutrition/search`. Do not expose `GEMINI_API_KEY`, `USDA_FDC_API_KEY`, or service-role credentials to client code.
 
