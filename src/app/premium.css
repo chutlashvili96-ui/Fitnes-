@@ -72,3 +72,5 @@
 
 :root[data-theme="dark"] .coach-chat .chat-message.user .chat-message-content :is(.message-formatted, p, h4, strong, div) { color: var(--color-ink); }
 :root[data-theme="dark"] .coach-chat .message-list-item:not(.numbered) > i { flex: none; width: 6px; height: 6px; min-width: 6px; margin-top: 9px; padding: 0; border-radius: 50%; background: var(--color-accent); }
+
+.training-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
