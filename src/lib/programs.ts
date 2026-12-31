@@ -1,10 +1,10 @@
 import { planDay, type DayKey, type EngineProfile, type EngineSession } from "./coach-engine.ts";
 
 export const programs = [
-  { id: "strength", image: "strength", goal: "strength", location: null, days: ["push", "pull", "legs"] as DayKey[], offsets: [0, 2, 4] },
-  { id: "muscle", image: "strength", goal: "muscle_gain", location: null, days: ["push", "pull", "legs", "full"] as DayKey[], offsets: [0, 1, 3, 4] },
-  { id: "fatloss", image: "cardio", goal: "fat_loss", location: null, days: ["full", "full", "full"] as DayKey[], offsets: [0, 2, 4] },
-  { id: "home", image: "cardio", goal: "general_fitness", location: "home", days: ["full", "full", "full"] as DayKey[], offsets: [0, 2, 4] },
+  { id: "strength", image: "/programs/strength.jpg", goal: "strength", location: null, days: ["push", "pull", "legs"] as DayKey[], offsets: [0, 2, 4] },
+  { id: "muscle", image: "/exercises/dumbbell-bench-press/0.jpg", goal: "muscle_gain", location: null, days: ["push", "pull", "legs", "full"] as DayKey[], offsets: [0, 1, 3, 4] },
+  { id: "fatloss", image: "/programs/cardio.jpg", goal: "fat_loss", location: null, days: ["full", "full", "full"] as DayKey[], offsets: [0, 2, 4] },
+  { id: "home", image: "/exercises/push-up/0.jpg", goal: "general_fitness", location: "home", days: ["full", "full", "full"] as DayKey[], offsets: [0, 2, 4] },
 ] as const;
 export type Program = (typeof programs)[number];
 

@@ -7,13 +7,12 @@ import { PlanList } from "./plan-list";
 import { candidates, excessive, findExercise, generateWorkout, groupStat, muscleStats, neglected, planDay, planItem, recommendToday, weekPlan, weekStreak, type CheckIn, type DayKey, type EngineProfile, type EngineSession, type Plan, type PlanItem } from "@/lib/coach-engine";
 import { groupOf, type Region } from "@/lib/muscles";
 import { localDateString, localDayBounds } from "@/lib/local-date";
-import { personalRecords, setExerciseName } from "@/lib/training";
 
 type Session = EngineSession & { id: string; workouts: { title: string } | { title: string }[] | null };
 type Data = { sessions: Session[]; active: Session | null; profile: EngineProfile; checkIn: CheckIn };
 type Targets = { calories: number | null; protein_g: number | null } | null;
 
-export function TrainingHome({ t, locale, language, greeting, targets, onNavigate }: { t: (key: string) => string; locale: string; language: string; greeting: string; targets: Targets; onNavigate: (section: "Workout" | "Nutrition" | "Profile" | "AI Coach") => void }) {
+export function TrainingHome({ mode, t, locale, language, greeting = "", targets = null, onNavigate }: { mode: "home" | "muscles"; t: (key: string) => string; locale: string; language: string; greeting?: string; targets?: Targets; onNavigate: (section: "Workout" | "Nutrition" | "Profile" | "AI Coach") => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<Region | null>(null);
@@ -42,13 +41,13 @@ export function TrainingHome({ t, locale, language, greeting, targets, onNavigat
     const bounds = localDayBounds();
     void fetch(`/api/nutrition?date=${bounds.date}&from=${encodeURIComponent(bounds.from)}&to=${encodeURIComponent(bounds.to)}`).then((response) => response.ok ? response.json() : null).then((result) => { if (result) setFuel(result.totals); }).catch(() => undefined);
   }, []);
-  useEffect(() => { void load(); loadFuel(); }, [load, loadFuel]);
+  useEffect(() => { void load(); if (mode === "home") loadFuel(); }, [load, loadFuel, mode]);
 
   const view = useMemo(() => {
     if (!data) return null;
     const stats = muscleStats(data.sessions);
     const today = recommendToday(data.sessions, data.profile, { checkIn: data.checkIn, seed });
-    return { stats, today, week: weekPlan(today.day, data.profile, today.trainedToday), records: personalRecords(data.sessions).slice(0, 4) };
+    return { stats, today, week: weekPlan(today.day, data.profile, today.trainedToday) };
   }, [data, seed]);
 
   const plan: Plan | null = useMemo(() => {
@@ -130,15 +129,9 @@ export function TrainingHome({ t, locale, language, greeting, targets, onNavigat
   const dayName = (offset: number) => new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(Date.now() + offset * 86400000));
   const sessionTitle = (session: Session) => (Array.isArray(session.workouts) ? session.workouts[0]?.title : session.workouts?.title) ?? t("workout.session");
   const recent = data.sessions.filter((session) => session.completed_at && session.workout_sets.length).slice(0, 4);
-  const trend = (name: string) => data.sessions.flatMap((session) => session.workout_sets).filter((set) => setExerciseName(set) === name).length;
 
-  return <div className="training-home">
-    <header className="home-head"><div><h1>{greeting}</h1><p>{new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</p></div><span className="streak"><Flame size={16}/><b>{weekStreak(data.sessions)}</b> {t("home.streak")}</span></header>
-    {data.active && <button type="button" className="resume-bar" onClick={() => onNavigate("Workout")}><Play size={16}/>{t("ai.resume")}<ArrowRight size={16}/></button>}
-
-    <div className="home-main">
-      <section className="map-column"><MuscleMap stats={view.stats} selected={selected} onSelect={selectMuscle} t={t}/><p className="map-hint">{t("ai.pickMuscle")}</p></section>
-
+  const resume = data.active && <button type="button" className="resume-bar" onClick={() => onNavigate("Workout")}><Play size={16}/>{t("ai.resume")}<ArrowRight size={16}/></button>;
+  const planColumn = (
       <section className="plan-column" ref={panel} aria-live="polite">
         {selected && <button type="button" className="back-today" onClick={() => showDay(null)}>← {t("ai.today")}</button>}
         <span className="plan-kicker">{selected ? t("stat.title") : day ? t("home.week") : t("ai.today")}</span>
@@ -172,16 +165,29 @@ export function TrainingHome({ t, locale, language, greeting, targets, onNavigat
           </>}
         </>}
         {message && <p className="plan-message" role="status">{message}</p>}
+        {mode === "home" && <button type="button" className="text-link" onClick={() => onNavigate("Workout")}>{t("home.openMap")} <ArrowRight size={14}/></button>}
       </section>
+  );
+
+  if (mode === "muscles") return <div className="training-home">
+    {resume}
+    <div className={selected ? "home-main" : "home-main single"}>
+      <section className="map-column"><MuscleMap stats={view.stats} selected={selected} onSelect={selectMuscle} t={t}/><p className="map-hint">{t("ai.pickMuscle")}</p></section>
+      {selected && planColumn}
     </div>
+  </div>;
+
+  return <div className="training-home">
+    <header className="home-head"><div><h1>{greeting}</h1><p>{new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</p></div><span className="streak"><Flame size={16}/><b>{weekStreak(data.sessions)}</b> {t("home.streak")}</span></header>
+    {resume}
+    {planColumn}
 
     <section className="home-block"><h3>{t("home.week")}</h3><div className="week-strip">{view.week.map((entry) => <button type="button" key={entry.offset} disabled={!entry.day} className={`${entry.day ? "train" : ""} ${entry.offset === 0 ? "today" : ""}`} onClick={() => showDay(entry.offset === 0 ? null : entry.day)}><span>{dayName(entry.offset)}</span><b>{entry.day ? t(`ai.day.${entry.day}`) : t("home.restDay")}</b></button>)}</div></section>
 
     <div className="home-columns">
-      <section className="home-block"><h3>{t("home.advice")}</h3>{lapsed.length === 0 && heavy.length === 0 ? <p>{recent.length ? t("home.balanced") : t("home.adviceEmpty")}</p> : <>{lapsed.length > 0 && <p>{t("home.neglected")} {lapsed.slice(0, 4).map((group) => t(`muscle.${group}`)).join(", ")}</p>}{heavy.length > 0 && <p>{t("home.excess")} {heavy.map((group) => t(`muscle.${group}`)).join(", ")}</p>}</>}<button type="button" className="text-link" onClick={() => onNavigate("AI Coach")}>{t("coach.chatTitle")} <ArrowRight size={14}/></button></section>
-      <section className="home-block"><h3>{t("home.strength")}</h3>{view.records.length ? <ul className="plain-list">{view.records.map((record) => <li key={record.name}><span>{record.name}<small>{trend(record.name)} {t("ai.sets")}</small></span><b>{record.e1rm ? `1RM ≈ ${record.e1rm} kg` : `${record.heaviest} kg`}</b></li>)}</ul> : <p>{t("home.strengthEmpty")}</p>}</section>
-      <section className="home-block"><h3>{t("home.recent")}</h3>{recent.length ? <ul className="plain-list">{recent.map((session) => <li key={session.id}><span>{sessionTitle(session)}<small>{new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(session.started_at))}</small></span><b>{session.workout_sets.length} {t("ai.sets")}</b></li>)}</ul> : <p>{t("home.recentEmpty")}</p>}</section>
       <section className="home-block"><h3>{t("home.fuel")}</h3><p className="fuel-line">{fuel && targets?.protein_g ? <><b>{Math.max(0, Math.round(targets.protein_g - fuel.protein_g))} g</b> {t("home.proteinLeft")} · <b>{Math.max(0, Math.round((targets.calories ?? 0) - fuel.calories))}</b> {t("home.kcalLeft")}</> : t("home.setTarget")}</p><button type="button" className="text-link" onClick={() => void addWater()}>{t("home.addWater")}</button><button type="button" className="text-link" onClick={() => onNavigate(targets?.protein_g ? "Nutrition" : "Profile")}>{t(targets?.protein_g ? "nav.nutrition" : "nav.profile")} <ArrowRight size={14}/></button></section>
+      <section className="home-block"><h3>{t("home.advice")}</h3>{lapsed.length === 0 && heavy.length === 0 ? <p>{recent.length ? t("home.balanced") : t("home.adviceEmpty")}</p> : <>{lapsed.length > 0 && <p>{t("home.neglected")} {lapsed.slice(0, 4).map((group) => t(`muscle.${group}`)).join(", ")}</p>}{heavy.length > 0 && <p>{t("home.excess")} {heavy.map((group) => t(`muscle.${group}`)).join(", ")}</p>}</>}<button type="button" className="text-link" onClick={() => onNavigate("AI Coach")}>{t("coach.chatTitle")} <ArrowRight size={14}/></button></section>
+      <section className="home-block"><h3>{t("home.recent")}</h3>{recent.length ? <ul className="plain-list">{recent.map((session) => <li key={session.id}><span>{sessionTitle(session)}<small>{new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(session.started_at))}</small></span><b>{session.workout_sets.length} {t("ai.sets")}</b></li>)}</ul> : <p>{t("home.recentEmpty")}</p>}</section>
     </div>
   </div>;
 }

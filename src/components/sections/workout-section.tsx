@@ -7,7 +7,8 @@ import { ExerciseHelp } from "@/components/muscle/plan-list";
 import { suggestWeight } from "@/lib/coach-engine";
 import { ProgramsPanel } from "@/components/muscle/programs-panel";
 import { alternatives, restAfter, setExerciseName } from "@/lib/training";
-import { TrainingAnalytics } from "@/components/dashboard/training-analytics";
+import { TrainingHome } from "@/components/muscle/training-home";
+import { useLanguage } from "@/components/language-provider";
 import { RecoveryCheckIn } from "@/components/sections/recovery-checkin";
 
 type Exercise = { id: string; exercise_name: string; target_sets: number; target_reps: string; rest_seconds: number; technique: string | null; sort_order: number; exercise_id?: string | null; superset_group?: number | null };
@@ -20,7 +21,12 @@ type SessionHistory = Session & { workouts: { title: string } | null };
 
 const emptyRow: ExerciseDraft = { exercise_id: "", exercise_name: "", superset_group: "", target_sets: "3", target_reps: "8–12", rest_seconds: "90", technique: "" };
 
-export function WorkoutSection({ t }: { t: (key: string) => string }) {
+type Tab = "muscles" | "mine" | "programs";
+
+export function WorkoutSection({ t, onNavigate }: { t: (key: string) => string; onNavigate: (section: "Nutrition" | "Profile" | "AI Coach") => void }) {
+  const { language } = useLanguage();
+  const locale = language === "ka" ? "ka-GE" : language === "de" ? "de-DE" : "en";
+  const [tab, setTab] = useState<Tab>("muscles");
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
   const [history, setHistory] = useState<SessionHistory[]>([]);
@@ -37,7 +43,7 @@ export function WorkoutSection({ t }: { t: (key: string) => string }) {
       const [response, sessionResponse, libraryResponse] = await Promise.all([fetch("/api/workouts"), fetch("/api/workout-sessions"), fetch("/api/exercises")]);
       const data = await response.json(); const sessionData = await sessionResponse.json(); const libraryData = await libraryResponse.json();
       if (!response.ok || !sessionResponse.ok || !libraryResponse.ok) throw new Error(data.error || sessionData.error || libraryData.error);
-      setWorkouts(data.workouts); setActiveSession(sessionData.active); setHistory(sessionData.sessions.filter((session: SessionHistory) => Boolean(session.completed_at))); setLibrary(libraryData.exercises);
+      setWorkouts(data.workouts); setActiveSession(sessionData.active); if (sessionData.active) setTab("mine"); setHistory(sessionData.sessions.filter((session: SessionHistory) => Boolean(session.completed_at))); setLibrary(libraryData.exercises);
     }
     catch { setError(t("workout.loadError")); }
     finally { setLoading(false); }
@@ -116,17 +122,23 @@ export function WorkoutSection({ t }: { t: (key: string) => string }) {
     finally { setGenerating(false); }
   }
 
-  return <><div className="records-layout">
-    <div className="active-session-wrap"><RecoveryCheckIn t={t}/></div>
+  async function openSession() { await load(); setTab("mine"); window.scrollTo({ top: 0 }); }
+
+  return <>
+    <div className="segmented" role="tablist" aria-label={t("nav.workout")}>{(["muscles", "mine", "programs"] as const).map((value) => <button type="button" role="tab" key={value} aria-selected={tab === value} className={tab === value ? "on" : ""} onClick={() => setTab(value)}>{t(`workout.tab.${value}`)}</button>)}</div>
+    {tab === "muscles" && <div className="workout-muscles">
+      <TrainingHome mode="muscles" t={t} locale={locale} language={language} onNavigate={(section) => { if (section === "Workout") void openSession(); else onNavigate(section); }}/>
+      <RecoveryCheckIn t={t}/>
+    </div>}
+    {tab === "programs" && <ProgramsPanel sessions={history} onStarted={async () => { await load(); }} t={t}/>}
+    {tab === "mine" && <div className="records-layout">
     {activeSession && workouts.find((workout) => workout.id === activeSession.workout_id) && <div className="active-session-wrap"><ActiveSession session={activeSession} workout={workouts.find((workout) => workout.id === activeSession.workout_id)!} history={history} logSet={logSet} removeSet={removeSet} finish={finishSession} busy={busy} t={t}/></div>}
-    <ProgramsPanel sessions={history} onStarted={load} t={t}/>
-    <TrainingAnalytics sessions={history} t={t}/>
     <section className="records-main"><div className="records-heading"><div><div className="feature-label"><Dumbbell size={15}/>{t("workout.label")}</div><h2>{t("workout.listTitle")}</h2><p>{t("workout.listBody")}</p></div></div>
       {error && <p className="form-error workout-error">{error}</p>}{loading ? <div className="record-empty"><LoaderCircle className="spin" size={19}/>{t("common.loading")}</div> : workouts.length === 0 ? <div className="record-empty"><div className="empty-symbol"><CalendarDays size={19}/></div><strong>{t("workout.emptyTitle")}</strong><p>{t("workout.emptyBody")}</p></div> : <div className="record-list">{workouts.map((workout) => { const orderedExercises = [...(workout.workout_exercises ?? [])].sort((a,b) => a.sort_order-b.sort_order); const plannedSets = orderedExercises.reduce((sum, exercise) => sum + exercise.target_sets, 0); return <article className="record-card workout-plan-card" key={workout.id}><div className="workout-plan-art" aria-hidden="true"><Dumbbell size={30}/><span>{orderedExercises.length} {t("workout.exercises")}</span></div><div className="record-card-head"><div><span className="record-date">{workout.scheduled_for ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${workout.scheduled_for}T12:00:00`)) : t("workout.noDate")}</span><h3>{workout.title}</h3><span className="workout-plan-stat">{plannedSets} {t("workout.sets")} · {orderedExercises.length} {t("workout.exercises")}</span></div><div className="record-actions"><button className="secondary-button" disabled={busy || Boolean(activeSession)} onClick={() => void start(workout.id)}><Activity size={13}/>{t("workout.start")}</button><button type="button" className="secondary-button" disabled={activeSession?.workout_id === workout.id} onClick={() => edit(workout)}><Pencil size={13}/>{t("training.edit")}</button><button className="record-delete" onClick={() => setDeleteWorkoutId(workout.id)} aria-label={t("common.delete")}><Trash2 size={15}/></button></div></div><div className="exercise-list">{orderedExercises.map((exercise) => <div key={exercise.id} className="exercise-line"><Dumbbell size={14}/><span><b>{exercise.superset_group ? `${"ABC"[exercise.superset_group - 1]} · ` : ""}{exercise.exercise_name}</b><small>{exercise.target_sets} × {exercise.target_reps} · {exercise.rest_seconds}s {t("workout.rest")}</small></span></div>)}</div>{workout.notes && <p className="record-notes">{workout.notes}</p>}</article>; })}</div>}
       {history.length > 0 && <><div className="records-heading compact-heading"><div><h2>{t("workout.history")}</h2></div></div><div className="record-list">{history.slice(0, 12).map((session) => <article className="record-card session-history" key={session.id}><div className="record-card-head"><div><span className="record-date">{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.started_at))}</span><h3>{session.workouts?.title ?? t("workout.session")}</h3></div><span>{session.workout_sets.length} {t("workout.setsLogged")}</span></div></article>)}</div></>}
     </section>
     <section className="records-form-card" id="workout-form"><div className="form-section-head"><span>+</span><div><h2>{editingId ? t("training.editTitle") : t("workout.createTitle")}</h2><p>{t("workout.createBody")}</p></div></div><button type="button" className="secondary-button ai-plan-button" onClick={() => void generateWorkout()} disabled={generating || library.length === 0}>{generating ? <LoaderCircle className="spin" size={14}/> : <Activity size={14}/>} {t("workout.generate")}</button><form onSubmit={save} className="record-form"><label>{t("workout.name")}<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("workout.nameHint")}/></label><label>{t("workout.date")}<input type="date" value={date} onChange={(e) => setDate(e.target.value)}/></label><datalist id="exercise-library">{library.map((exercise) => <option key={exercise.id} value={exercise.name}>{exercise.muscle_groups.join(" · ")}</option>)}</datalist><div className="exercise-drafts">{rows.map((row, index) => { const match = library.find((exercise) => exercise.id === row.exercise_id); return <div className="exercise-draft" key={index}><div className="draft-top"><b>{t("workout.exercise")} {index + 1}</b>{rows.length > 1 && <button type="button" className="text-icon" onClick={() => setRows((current) => current.filter((_, i) => i !== index))} aria-label={t("common.delete")}><Trash2 size={14}/></button>}</div><label>{t("workout.exerciseName")}<input required list="exercise-library" maxLength={120} value={row.exercise_name} onChange={(e) => changeRow(index, "exercise_name", e.target.value)}/></label>{alternatives(library, row.exercise_id, row.exercise_name).length > 0 && <label>{t("training.replace")}<select value="" onChange={(e) => { const next = library.find((exercise) => exercise.id === e.target.value); if (next) setRows((current) => current.map((item, i) => i === index ? { ...item, exercise_id: next.id, exercise_name: next.name, technique: next.description ?? "" } : item)); }}><option value="">—</option>{alternatives(library, row.exercise_id, row.exercise_name).map((exercise) => <option key={exercise.id} value={exercise.id}>{exercise.name}</option>)}</select></label>}{match && <p className="exercise-hint">{match.description} · {match.muscle_groups.join(" / ")}</p>}<div className="form-grid"><label>{t("workout.sets")}<input required type="number" min="1" max="20" value={row.target_sets} onChange={(e) => changeRow(index, "target_sets", e.target.value)}/></label><label>{t("workout.reps")}<input required value={row.target_reps} onChange={(e) => changeRow(index, "target_reps", e.target.value)} placeholder="8–12"/></label></div><label>{t("workout.restSeconds")}<input type="number" min="0" max="900" value={row.rest_seconds} onChange={(e) => changeRow(index, "rest_seconds", e.target.value)}/></label><label>{t("training.superset")}<select value={row.superset_group} onChange={(e) => changeRow(index, "superset_group", e.target.value)}><option value="">—</option><option value="1">A</option><option value="2">B</option><option value="3">C</option></select></label></div>; })}</div><button className="secondary-button" type="button" onClick={() => setRows((current) => [...current, { ...emptyRow }])}><Plus size={15}/>{t("workout.addExercise")}</button>{error && <p className="form-error">{error}</p>}<button className="auth-submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16}/> : t("workout.save")}<Activity size={16}/></button>{editingId && <button type="button" className="secondary-button" onClick={resetForm}>{t("common.cancel")}</button>}</form></section>
-  </div><DeleteConfirmDialog open={deleteWorkoutId !== null} message={t("workout.confirmDelete")} cancelLabel={t("common.cancel")} confirmLabel={t("common.delete")} onCancel={() => setDeleteWorkoutId(null)} onConfirm={() => { const id = deleteWorkoutId; setDeleteWorkoutId(null); if (id) void remove(id); }}/></>;
+  </div>}<DeleteConfirmDialog open={deleteWorkoutId !== null} message={t("workout.confirmDelete")} cancelLabel={t("common.cancel")} confirmLabel={t("common.delete")} onCancel={() => setDeleteWorkoutId(null)} onConfirm={() => { const id = deleteWorkoutId; setDeleteWorkoutId(null); if (id) void remove(id); }}/></>;
 }
 
 function ActiveSession({ session, workout, history, logSet, removeSet, finish, busy, t }: { session: Session; workout: Workout; history: SessionHistory[]; logSet: (exercise: Exercise, reps: number, weight: number | null, effortRating: number | null) => Promise<boolean>; removeSet: (id: string) => Promise<void>; finish: () => Promise<void>; busy: boolean; t: (key: string) => string }) {

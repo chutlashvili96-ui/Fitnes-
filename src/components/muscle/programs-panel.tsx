@@ -49,7 +49,7 @@ export function ProgramsPanel({ sessions, onStarted, t }: { sessions: EngineSess
   return <section className="programs-panel">
     <h2>{t("program.title")}</h2><p>{t("program.body")}</p>
     <div className="program-cards">{programs.map((program) => <button type="button" key={program.id} className={`program-card ${open === program.id ? "on" : ""}`} aria-expanded={open === program.id} onClick={() => setOpen(open === program.id ? null : program.id)}>
-      <img src={`/programs/${program.image}.jpg`} alt=""/>
+      <img src={program.image} alt=""/>
       <span><b>{t(`program.${program.id}`)}</b><small>{program.days.length} × {t("program.perWeek")}{active === program.id ? ` · ${t("program.active")}` : ""}</small></span>
     </button>)}</div>
     {selected && <div className="program-detail">
