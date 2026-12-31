@@ -1,4 +1,5 @@
 import { premiumMessages } from "./i18n-premium";
+import { muscleMessages } from "./i18n-muscle";
 export type Language = "en" | "ka" | "de";
 
 const messages: Record<Language, Record<string, string>> = {
@@ -176,5 +177,5 @@ const coachUiMessages: Record<Language, Record<string, string>> = {
 };
 
 export function translate(language: Language, key: string): string {
-  return premiumMessages[language][key] ?? messages[language][key] ?? authMessages[language][key] ?? dashboardMessages[language][key] ?? featureMessages[language][key] ?? coachUiMessages[language][key] ?? messages.en[key] ?? authMessages.en[key] ?? dashboardMessages.en[key] ?? featureMessages.en[key] ?? coachUiMessages.en[key] ?? key;
+  return muscleMessages[language][key] ?? premiumMessages[language][key] ?? messages[language][key] ?? authMessages[language][key] ?? dashboardMessages[language][key] ?? featureMessages[language][key] ?? coachUiMessages[language][key] ?? muscleMessages.en[key] ?? messages.en[key] ?? authMessages.en[key] ?? dashboardMessages.en[key] ?? featureMessages.en[key] ?? coachUiMessages.en[key] ?? key;
 }

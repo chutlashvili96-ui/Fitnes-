@@ -58,7 +58,7 @@ export async function GET() {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return Response.json({ error: "Sign in to load your profile." }, { status: 401 });
-    const { data: profile, error } = await supabase.from("profiles").select("id, display_name, age, sex, height_cm, current_weight_kg, target_weight_kg, goal, experience, activity_level, training_days, training_location, equipment, injuries, limitations, updated_at").eq("id", user.id).maybeSingle();
+    const { data: profile, error } = await supabase.from("profiles").select("id, display_name, age, sex, height_cm, current_weight_kg, target_weight_kg, goal, experience, activity_level, training_days, training_location, equipment, injuries, limitations, preferred_exercises, disliked_exercises, updated_at").eq("id", user.id).maybeSingle();
     if (error) throw error;
     if (!profile) return Response.json({ code: "profile_missing" }, { status: 404 });
     const { data: latestProgress, error: progressError } = await supabase.from("progress_entries").select("weight_kg").eq("user_id", user.id).not("weight_kg", "is", null).order("measured_at", { ascending: false }).limit(1).maybeSingle();
