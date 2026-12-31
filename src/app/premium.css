@@ -254,7 +254,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 
 /* Today statistics on the home screen */
 .today-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
-.stat-card { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding: 18px; border: 1px solid #232938; border-radius: 22px; background: #141821; color: #f8fafc; }
+.stat-card { min-height: 0 !important; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding: 18px; border: 1px solid #232938; border-radius: 22px; background: #141821; color: #f8fafc; }
 .stat-card p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
 .stat-card p b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .stat-card small, .stat-copy span { color: #9aa3b5; font-size: 12px; }
@@ -287,3 +287,9 @@ h1, h2, h3 { font-family: var(--font-display); }
 }
 .chat-shelf button { color: #9aa3b5 !important; background: none !important; }
 :root[data-theme="dark"] .chat-shelf button.on { color: #1c1300 !important; background: var(--glass-gold) !important; }
+
+/* Phone tab bar docked to the bottom edge, so no content shows underneath it. The home-indicator area is inside the bar. */
+@media (max-width: 700px) {
+  :root[data-theme="dark"] .mobile-bottom-nav { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; margin: 0; transform: none; box-sizing: border-box; padding: 6px 8px max(8px, calc(env(safe-area-inset-bottom) - 12px)); border-width: 1px 0 0; border-radius: 22px 22px 0 0; z-index: 30; }
+  :root[data-theme="dark"] .content { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
