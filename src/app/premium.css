@@ -251,3 +251,39 @@ h1, h2, h3 { font-family: var(--font-display); }
 .body-figure button { width: 18px; height: 18px; background: rgb(230 185 104 / 55%); border-color: rgb(255 240 214 / 80%); }
 .body-figure button.on { background: #e6b968; border-color: #fff; }
 .body-measures > p { margin: 4px 0 12px; }
+
+/* Today statistics on the home screen */
+.today-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.stat-card { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding: 18px; border: 1px solid #232938; border-radius: 22px; background: #141821; color: #f8fafc; }
+.stat-card p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; }
+.stat-card p b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.stat-card small, .stat-copy span { color: #9aa3b5; font-size: 12px; }
+.calories-card { flex-direction: row; align-items: center; gap: 18px; }
+.stat-ring { display: grid; place-items: center; flex: none; width: 132px; height: 132px; border-radius: 50%; }
+.stat-ring div { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 112px; height: 112px; border-radius: 50%; background: #141821; }
+.stat-ring strong { font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.stat-ring span { color: #9aa3b5; font-size: 11px; }
+.stat-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.stat-copy > strong { color: #e6b968; font-size: 26px; font-variant-numeric: tabular-nums; }
+.stat-copy > strong small { color: #9aa3b5; }
+.stat-copy .text-link { min-height: 34px; padding-block: 4px; }
+.stat-card i { display: block; height: 7px; border-radius: 99px; background: #232938; overflow: hidden; }
+.stat-card i em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #c99846, #ffdea8); transition: width .3s; }
+.macro-line { display: grid; gap: 5px; }
+.water-card svg { color: #7fc4ff; }
+.water-card i em { background: linear-gradient(90deg, #3b82c4, #9fd6ff); }
+.water-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+:root[data-theme="dark"] .water-actions .secondary-button { padding-inline: 6px; }
+
+/* Coach chats: active and closed shelves */
+.chat-shelf { margin: 10px 0; }
+.conversation-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.conversation-row .conversation-item { flex: 1; min-width: 0; }
+.conversation-toggle { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass); color: #9aa3b5; }
+.chat-state { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px 0; color: #9aa3b5; font-size: 12px; }
+@media (max-width: 700px) {
+  :root[data-theme="dark"] .coach-layout.history-open .conversation-panel { z-index: 40; max-height: 70vh; overflow-y: auto; bottom: calc(92px + env(safe-area-inset-bottom)); }
+  :root[data-theme="dark"] .conversation-panel .conversation-list { grid-template-columns: minmax(0, 1fr); }
+}
+.chat-shelf button { color: #9aa3b5 !important; background: none !important; }
+:root[data-theme="dark"] .chat-shelf button.on { color: #1c1300 !important; background: var(--glass-gold) !important; }

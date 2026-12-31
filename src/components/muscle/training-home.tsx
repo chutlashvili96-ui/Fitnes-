@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Flame, LoaderCircle, Play, Sparkles } from "lucide-react";
 import { MuscleMap } from "./muscle-map";
 import { PlanList } from "./plan-list";
+import { TodayStats } from "@/components/dashboard/today-stats";
 import { candidates, excessive, findExercise, generateWorkout, groupStat, muscleStats, neglected, planDay, planItem, recommendToday, weekPlan, weekStreak, type CheckIn, type DayKey, type EngineProfile, type EngineSession, type Plan, type PlanItem } from "@/lib/coach-engine";
 import { groupOf, type Region } from "@/lib/muscles";
-import { localDateString, localDayBounds } from "@/lib/local-date";
+import { localDateString } from "@/lib/local-date";
 
 type Session = EngineSession & { id: string; workouts: { title: string } | { title: string }[] | null };
 type Data = { sessions: Session[]; active: Session | null; profile: EngineProfile; checkIn: CheckIn };
-type Targets = { calories: number | null; protein_g: number | null } | null;
+type Targets = { calories: number | null; protein_g: number | null; carbs_g?: number | null; fat_g?: number | null } | null;
 
 export function TrainingHome({ mode, t, locale, language, greeting = "", targets = null, onNavigate }: { mode: "home" | "muscles"; t: (key: string) => string; locale: string; language: string; greeting?: string; targets?: Targets; onNavigate: (section: "Workout" | "Nutrition" | "Profile" | "AI Coach") => void }) {
   const [data, setData] = useState<Data | null>(null);
@@ -23,7 +24,6 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
   const [aiNote, setAiNote] = useState("");
   const [busy, setBusy] = useState<"" | "start" | "save" | "ai">("");
   const [message, setMessage] = useState("");
-  const [fuel, setFuel] = useState<{ calories: number; protein_g: number } | null>(null);
   const panel = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
@@ -37,11 +37,7 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
       setData({ sessions: sessions.sessions, active: sessions.active, profile, checkIn: recovery });
     } catch { setFailed(true); }
   }, []);
-  const loadFuel = useCallback(() => {
-    const bounds = localDayBounds();
-    void fetch(`/api/nutrition?date=${bounds.date}&from=${encodeURIComponent(bounds.from)}&to=${encodeURIComponent(bounds.to)}`).then((response) => response.ok ? response.json() : null).then((result) => { if (result) setFuel(result.totals); }).catch(() => undefined);
-  }, []);
-  useEffect(() => { void load(); if (mode === "home") loadFuel(); }, [load, loadFuel, mode]);
+  useEffect(() => { void load(); }, [load]);
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -115,11 +111,6 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
     } catch { setMessage(t("ai.aiFailed")); }
     finally { setBusy(""); }
   }
-  async function addWater() {
-    const response = await fetch("/api/water", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amount_ml: 250, logged_on: localDateString() }) });
-    if (response.ok) { setMessage(""); window.dispatchEvent(new Event("formai:data-change")); }
-  }
-
   if (failed) return <div className="home-state"><p>{t("ai.loadFailed")}</p><button type="button" className="secondary-button" onClick={() => void load()}>{t("ai.retry")}</button></div>;
   if (!data || !view || !plan) return <div className="home-state"><LoaderCircle className="spin" size={22}/>{t("common.loading")}</div>;
 
@@ -180,12 +171,12 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
   return <div className="training-home">
     <header className="home-head"><div><h1>{greeting}</h1><p>{new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</p></div><span className="streak"><Flame size={16}/><b>{weekStreak(data.sessions)}</b> {t("home.streak")}</span></header>
     {resume}
+    <TodayStats targets={targets} weightKg={Number((data.profile as { current_weight_kg?: number | null }).current_weight_kg) || null} t={t} locale={locale} onNavigate={onNavigate}/>
     {planColumn}
 
     <section className="home-block"><h3>{t("home.week")}</h3><div className="week-strip">{view.week.map((entry) => <button type="button" key={entry.offset} disabled={!entry.day} className={`${entry.day ? "train" : ""} ${entry.offset === 0 ? "today" : ""}`} onClick={() => showDay(entry.offset === 0 ? null : entry.day)}><span>{dayName(entry.offset)}</span><b>{entry.day ? t(`ai.day.${entry.day}`) : t("home.restDay")}</b></button>)}</div></section>
 
     <div className="home-columns">
-      <section className="home-block"><h3>{t("home.fuel")}</h3><p className="fuel-line">{fuel && targets?.protein_g ? <><b>{Math.max(0, Math.round(targets.protein_g - fuel.protein_g))} g</b> {t("home.proteinLeft")} · <b>{Math.max(0, Math.round((targets.calories ?? 0) - fuel.calories))}</b> {t("home.kcalLeft")}</> : t("home.setTarget")}</p><button type="button" className="text-link" onClick={() => void addWater()}>{t("home.addWater")}</button><button type="button" className="text-link" onClick={() => onNavigate(targets?.protein_g ? "Nutrition" : "Profile")}>{t(targets?.protein_g ? "nav.nutrition" : "nav.profile")} <ArrowRight size={14}/></button></section>
       <section className="home-block"><h3>{t("home.advice")}</h3>{lapsed.length === 0 && heavy.length === 0 ? <p>{recent.length ? t("home.balanced") : t("home.adviceEmpty")}</p> : <>{lapsed.length > 0 && <p>{t("home.neglected")} {lapsed.slice(0, 4).map((group) => t(`muscle.${group}`)).join(", ")}</p>}{heavy.length > 0 && <p>{t("home.excess")} {heavy.map((group) => t(`muscle.${group}`)).join(", ")}</p>}</>}<button type="button" className="text-link" onClick={() => onNavigate("AI Coach")}>{t("coach.chatTitle")} <ArrowRight size={14}/></button></section>
       <section className="home-block"><h3>{t("home.recent")}</h3>{recent.length ? <ul className="plain-list">{recent.map((session) => <li key={session.id}><span>{sessionTitle(session)}<small>{new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(new Date(session.started_at))}</small></span><b>{session.workout_sets.length} {t("ai.sets")}</b></li>)}</ul> : <p>{t("home.recentEmpty")}</p>}</section>
     </div>

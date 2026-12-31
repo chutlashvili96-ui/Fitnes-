@@ -23,8 +23,13 @@ export async function GET(request: Request) {
     if (!user) return Response.json({ error: "Sign in to open your coach." }, { status: 401 });
     const { data: preferences, error: preferenceError } = await supabase.from("user_preferences").select("ai_data_consent_at").eq("user_id", user.id).maybeSingle();
     if (preferenceError) throw preferenceError;
-    const { data: conversations, error } = await supabase.from("ai_conversations").select("id,title,created_at,updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(40);
-    if (error) throw error;
+    const list = (columns: string) => supabase.from("ai_conversations").select(columns).eq("user_id", user.id).order("updated_at", { ascending: false }).limit(60);
+    let result = await list("id,title,created_at,updated_at,closed_at");
+    // Closing chats needs the closed_at migration; without it the list still loads and the button stays hidden.
+    const canClose = !(result.error && /closed_at/i.test(result.error.message));
+    if (!canClose) result = await list("id,title,created_at,updated_at");
+    if (result.error) throw result.error;
+    const conversations = result.data as unknown as { id: string }[];
     const conversationId = new URL(request.url).searchParams.get("conversation_id");
     let messages: unknown[] = [];
     if (conversationId) {
@@ -34,10 +39,26 @@ export async function GET(request: Request) {
       if (messageError) throw messageError;
       messages = data ?? [];
     }
-    return Response.json({ conversations: conversations ?? [], messages, consented: Boolean(preferences?.ai_data_consent_at) });
+    return Response.json({ conversations: conversations ?? [], messages, consented: Boolean(preferences?.ai_data_consent_at), canClose });
   } catch {
     return Response.json({ error: "Coach conversations could not be loaded." }, { status: 500 });
   }
+}
+
+const closeSchema = z.object({ id: z.string().uuid(), closed: z.boolean() });
+
+export async function PATCH(request: Request) {
+  const parsed = closeSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Conversation id is invalid." }, { status: 400 });
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return Response.json({ error: "Sign in to manage your chats." }, { status: 401 });
+    const { data, error } = await supabase.from("ai_conversations").update({ closed_at: parsed.data.closed ? new Date().toISOString() : null }).eq("id", parsed.data.id).eq("user_id", user.id).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) return Response.json({ error: "Conversation not found." }, { status: 404 });
+    return Response.json({ id: data.id, closed: parsed.data.closed });
+  } catch { return Response.json({ error: "The chat could not be updated." }, { status: 500 }); }
 }
 
 export async function POST(request: Request) {
@@ -125,6 +146,8 @@ export async function POST(request: Request) {
     }).select("id,role,content,context_labels,created_at").single();
     if (assistantError) throw assistantError;
     await supabase.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId).eq("user_id", user.id);
+    // Writing in a closed chat reopens it. The result is ignored when the column does not exist yet.
+    await supabase.from("ai_conversations").update({ closed_at: null }).eq("id", conversationId).eq("user_id", user.id);
     return Response.json({ conversation_id: conversationId, message: assistantMessage, needs_professional_assessment: checked.data.needs_professional_assessment, suggested_workout: suggestedWorkout ? { ...suggestedWorkout, exercises: suggestedWorkout.exercises.map((exercise) => ({ ...exercise, exercise_name: exerciseLibrary.find((item) => item.id === exercise.exercise_id)?.name })) } : null });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Coach request failed.";
