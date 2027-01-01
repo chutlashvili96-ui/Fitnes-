@@ -163,7 +163,7 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
   if (mode === "muscles") return <div className="training-home">
     {resume}
     <div className={selected ? "home-main" : "home-main single"}>
-      <section className="map-column"><MuscleMap stats={view.stats} selected={selected} onSelect={selectMuscle} t={t}/><p className="map-hint">{t("ai.pickMuscle")}</p></section>
+      <section className="map-column"><MuscleMap female={(data.profile as { sex?: string | null }).sex === "female"} stats={view.stats} selected={selected} onSelect={selectMuscle} t={t}/><p className="map-hint">{t("ai.pickMuscle")}</p></section>
       {selected && planColumn}
     </div>
   </div>;
