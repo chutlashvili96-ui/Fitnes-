@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const raw = await generateStructured<unknown>(
       `You are a careful strength coach. Choose ${base.items.length} exercises for ${group}${focus ? ` with emphasis on ${focus}` : ""}, only from the candidate slugs, ordered compound first. Do not repeat what the athlete did last time unless it is the main lift. Give sets per exercise (at most ${base.light ? 2 : 4}) and one short reason in language code ${language} that refers only to the data below. Never diagnose and never suggest weights. Goal and experience: ${profile.goal ?? "unknown"}, ${profile.experience ?? "unknown"}. Muscle data: ${JSON.stringify(stat)}. Candidates: ${JSON.stringify(pool.map((e) => ({ slug: e.slug, primary: e.primary, equipment: e.equipment, compound: e.compound })))}.`,
       { type: Type.OBJECT, required: ["reason", "exercises"], properties: { reason: { type: Type.STRING }, exercises: { type: Type.ARRAY, items: { type: Type.OBJECT, required: ["slug", "sets"], properties: { slug: { type: Type.STRING }, sets: { type: Type.INTEGER } } } } } },
+      undefined, { fast: true },
     );
     const answer = answerSchema.safeParse(raw);
     const slugs = answer.success ? answer.data.exercises.map((item) => item.slug) : [];

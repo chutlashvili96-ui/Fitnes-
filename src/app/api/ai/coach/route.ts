@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       type: Type.OBJECT,
       properties: { answer: { type: Type.STRING }, context_used: { type: Type.ARRAY, items: { type: Type.STRING } }, needs_professional_assessment: { type: Type.BOOLEAN }, suggested_workout: { type: Type.OBJECT, properties: { available: { type: Type.BOOLEAN }, title: { type: Type.STRING }, exercises: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { exercise_id: { type: Type.STRING }, target_sets: { type: Type.INTEGER }, target_reps: { type: Type.STRING }, rest_seconds: { type: Type.INTEGER }, technique: { type: Type.STRING } }, required: ["exercise_id", "target_sets", "target_reps", "rest_seconds", "technique"] } } }, required: ["available", "title", "exercises"] } },
       required: ["answer", "context_used", "needs_professional_assessment", "suggested_workout"],
-    });
+    }, undefined, { fast: true });
     const checked = replySchema.safeParse(result);
     if (!checked.success) return Response.json({ error: "The coach response could not be validated. Please try again." }, { status: 502 });
     const allowedExerciseIds = new Set(exerciseLibrary.map((exercise) => exercise.id));
