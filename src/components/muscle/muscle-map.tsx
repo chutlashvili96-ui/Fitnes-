@@ -24,6 +24,24 @@ const frontHalf: [Region, string][] = [
 ];
 const frontAbs = "363,357 420,340 448,333 476,340 533,357 539,420 536,500 526,580 510,650 490,720 466,765 431,765 406,720 386,650 370,580 362,500 357,420";
 
+// The same for public/anatomy/front-female.jpg (896×1200).
+const femaleFrontHalf: [Region, string][] = [
+  ["traps", "380,45 390,97 290,97 330,80 365,55"],
+  ["side_delts", "272,100 230,115 200,148 185,190 184,240 192,268 206,245 205,200 218,160 242,128"],
+  ["front_delts", "272,100 320,108 280,145 255,180 240,208 215,240 192,268 206,245 205,200 218,160 242,128"],
+  ["upper_chest", "320,110 410,112 437,145 437,172 360,165 262,192 285,150"],
+  ["mid_chest", "262,192 360,165 437,172 438,240 360,250 280,238 280,210"],
+  ["lower_chest", "280,238 360,250 438,240 437,270 410,305 365,328 318,325 292,300 280,262"],
+  ["biceps", "245,215 262,225 242,300 232,380 225,430 190,470 176,455 178,350 192,280 215,240"],
+  ["triceps", "265,222 278,300 270,370 245,420 228,432 235,380 244,300"],
+  ["forearms", "155,430 190,478 220,440 222,500 205,560 170,620 135,680 108,718 64,708 78,640 90,560 115,495"],
+  ["obliques", "290,320 360,332 362,450 370,560 385,620 345,590 295,545 292,520 310,470 300,420 285,350"],
+  ["quads", "282,565 315,600 332,680 360,710 400,850 420,955 408,1010 405,1060 398,1125 365,1125 345,1095 320,1120 285,1030 250,960 232,825 240,720 258,625"],
+  ["adductors", "332,605 385,680 435,775 435,870 422,965 400,850 362,720 334,660"],
+  ["calves", "290,1135 312,1150 322,1198 298,1198"],
+];
+const femaleAbs = "368,370 400,330 448,302 496,330 528,370 528,450 524,500 512,600 497,680 462,765 435,765 400,680 385,600 372,500 365,450";
+
 type Part = { region: Region; d: string; clip?: "upper" | "middle" | "lower" };
 const largest = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).length;
 
@@ -44,25 +62,6 @@ const backDecorSlugs = ["neck", "head", "hair", "hands", "feet", "ankles", "knee
 
 const maleBack = { viewBox: "724 0 724 1448", x: 724, split: 392, parts: backParts(bodyPaths.back), decor: decorOf(bodyPaths.back, backDecorSlugs), outline: bodyPaths.outline.back };
 const femaleBack = { viewBox: "756 0 774 1448", x: 756, split: 345, parts: backParts(femalePaths.back), decor: decorOf(femalePaths.back, backDecorSlugs), outline: "" };
-
-// The female figure is drawn from outlines on both sides; the chest is cut into three height bands.
-const ff = femalePaths.front;
-const femaleFrontParts: Part[] = [
-  ...(ff.chest ?? []).flatMap((d): Part[] => [{ region: "upper_chest", d, clip: "upper" }, { region: "mid_chest", d, clip: "middle" }, { region: "lower_chest", d, clip: "lower" }]),
-  // Each shoulder has an outer piece (side) listed before its front piece.
-  ...(ff.deltoids ?? []).map((d, index): Part => ({ region: index % 2 === 0 ? "side_delts" : "front_delts", d })),
-  ...([["trapezius", "traps"], ["biceps", "biceps"], ["triceps", "triceps"], ["forearm", "forearms"], ["abs", "abs"], ["obliques", "obliques"], ["quadriceps", "quads"], ["adductors", "adductors"], ["calves", "calves"]] as const)
-    .flatMap(([slug, region]) => (ff[slug] ?? []).map((d): Part => ({ region, d }))),
-];
-const femaleFront = { viewBox: "-50 -40 734 1538", parts: femaleFrontParts, decor: decorOf(ff, ["neck", "head", "hair", "hands", "knees", "tibialis", "ankles", "feet"]) };
-
-/** A still female figure (front), used where the male render would otherwise appear. */
-export function FemaleFigure() {
-  return <svg viewBox={femaleFront.viewBox} className="back-body female-figure" aria-hidden="true">
-    {femaleFront.decor.map((d, index) => <path key={`d${index}`} className="body-decor" d={d}/>)}
-    {femaleFront.parts.filter((part) => !part.clip || part.clip === "upper").map((part, index) => <g className="muscle" key={index}><path d={part.d}/></g>)}
-  </svg>;
-}
 
 export const frontRegions: Region[] = ["traps", "front_delts", "side_delts", "upper_chest", "mid_chest", "lower_chest", "biceps", "triceps", "forearms", "abs", "obliques", "quads", "adductors", "calves"];
 export const backRegions: Region[] = ["traps", "rear_delts", "rhomboids", "lats", "lower_back", "triceps", "forearms", "glutes", "adductors", "hamstrings", "calves"];
@@ -86,18 +85,11 @@ export function MuscleMap({ female = false, stats, selected, onSelect, t }: { fe
   return <div className="muscle-map">
     <div className="map-switch" role="group" aria-label={t("muscle.view")}>{(["front", "back"] as const).map((value) => <button type="button" key={value} className={side === value ? "on" : ""} aria-pressed={side === value} onClick={() => setSide(value)}>{t(`muscle.${value}`)}</button>)}</div>
     <div className="map-stage">
-      {side === "front" && !female && (
+      {side === "front" && (
         <svg viewBox="0 0 896 1200" key="front">
-          <image href="/anatomy/front.jpg" width="896" height="1200"/>
-          {frontHalf.map(([region, points]) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title><polygon points={points}/><polygon points={mirror(points)}/></g>)}
-          <g {...attributes("abs")}><title>{t("muscle.abs")}</title><polygon points={frontAbs}/></g>
-        </svg>
-      )}
-      {side === "front" && female && (
-        <svg viewBox={femaleFront.viewBox} key="female-front" className="back-body">
-          <defs><clipPath id={`${clipId}-upper`}><rect x="0" y="0" width="640" height="355"/></clipPath><clipPath id={`${clipId}-middle`}><rect x="0" y="355" width="640" height="37"/></clipPath><clipPath id={`${clipId}-lower`}><rect x="0" y="392" width="640" height="1100"/></clipPath></defs>
-          {femaleFront.decor.map((d, index) => <path key={index} className="body-decor" d={d}/>)}
-          {frontRegions.map((region) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title>{regionPaths(femaleFront.parts, region)}</g>)}
+          <image href={female ? "/anatomy/front-female.jpg" : "/anatomy/front.jpg"} width="896" height="1200"/>
+          {(female ? femaleFrontHalf : frontHalf).map(([region, points]) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title><polygon points={points}/><polygon points={mirror(points)}/></g>)}
+          <g {...attributes("abs")}><title>{t("muscle.abs")}</title><polygon points={female ? femaleAbs : frontAbs}/></g>
         </svg>
       )}
       {side === "back" && (

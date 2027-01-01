@@ -298,4 +298,3 @@ h1, h2, h3 { font-family: var(--font-display); }
 @media (max-width: 700px) {
   :root :is(input, textarea, select), :root[data-theme="dark"] .coach-chat .chat-compose-shell textarea { font-size: 16px !important; }
 }
-.female-figure { display: block; width: 100%; border-radius: 16px; background: #0d0f15; }
