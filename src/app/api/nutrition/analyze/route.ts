@@ -44,12 +44,15 @@ export async function POST(request: Request) {
           confidence: { type: Type.STRING, enum: ["low", "medium", "high"] },
         }, required: ["name", "quantity_g", "calories", "protein_g", "carbs_g", "fat_g", "confidence"] } },
       }, required: ["meal_name", "estimate_note", "items"],
-    }, parsed.data.image);
+    }, parsed.data.image, { fast: true });
     const checked = responseSchema.safeParse(result);
     if (!checked.success) return Response.json({ error: "The food analysis could not be validated. Please edit the meal manually." }, { status: 502 });
     return Response.json({ ...checked.data, source: "gemini_estimate" });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
-    return Response.json({ error: /not configured/i.test(message) ? message : "Food analysis is temporarily unavailable." }, { status: /not configured/i.test(message) ? 503 : 502 });
+    console.error("Food analysis failed:", message.slice(0, 500));
+    // The upstream status code (never the raw message) tells quota, key and outage problems apart.
+    const upstream = cause && typeof cause === "object" && "status" in cause && typeof cause.status === "number" ? ` (Gemini ${cause.status})` : "";
+    return Response.json({ error: /not configured/i.test(message) ? message : `Food analysis is temporarily unavailable.${upstream}` }, { status: /not configured/i.test(message) ? 503 : 502 });
   }
 }

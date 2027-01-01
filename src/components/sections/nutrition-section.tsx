@@ -5,6 +5,7 @@ import { LoaderCircle, Plus, Search, Sparkles, Trash2, Utensils } from "lucide-r
 import { FilePicker } from "@/components/file-picker";
 import { DeleteConfirmDialog } from "@/components/dashboard/delete-confirm-dialog";
 import { localDayBounds } from "@/lib/local-date";
+import { shrinkImage } from "@/lib/shrink-image";
 
 type MealItem = { id: string; food_name: string; quantity_g: number; calories: number; protein_g: number; carbs_g: number; fat_g: number; is_estimate: boolean; source?: string };
 type Meal = { id: string; name: string; eaten_at: string; meal_items: MealItem[] };
@@ -44,11 +45,10 @@ export function NutritionSection({ t, targets }: { t: (key: string) => string; t
     try {
       let body: { text?: string; image?: { mimeType: string; data: string } };
       if (image) {
-        const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1] ?? ""); reader.onerror = () => reject(new Error()); reader.readAsDataURL(image); });
-        body = { image: { mimeType: image.type as "image/jpeg" | "image/png" | "image/webp", data } };
+        body = { image: await shrinkImage(image).catch(() => { throw new Error(t("nutrition.photoUnreadable")); }) };
       } else body = { text: mealText };
       const response = await fetch("/api/nutrition/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const data = await response.json(); if (!response.ok) throw new Error(data.error || t("nutrition.analyzeError"));
+      const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || t("nutrition.analyzeError"));
       setName(data.meal_name); setDraft(data.items.map(({ name: food_name, ...item }: Omit<DraftItem, "food_name" | "is_estimate" | "source"> & { name: string }) => ({ ...item, food_name, is_estimate: true, source: "gemini_estimate" })));
       setEstimateNote(data.estimate_note); setMealText(""); setImage(null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : t("nutrition.analyzeError")); }
