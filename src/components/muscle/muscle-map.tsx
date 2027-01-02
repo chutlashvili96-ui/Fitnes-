@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { bodyPaths } from "@/lib/anatomy/paths";
-import { femalePaths } from "@/lib/anatomy/paths-female";
 import type { MuscleStat } from "@/lib/coach-engine";
 import type { Region } from "@/lib/muscles";
 
@@ -42,6 +41,21 @@ const femaleFrontHalf: [Region, string][] = [
 ];
 const femaleAbs = "368,370 400,330 448,302 496,330 528,370 528,450 524,500 512,600 497,680 462,765 435,765 400,680 385,600 372,500 365,450";
 
+// And for public/anatomy/back-female.jpg, mirrored at the spine, x=443.
+const femaleBackHalf: [Region, string][] = [
+  ["traps", "443,60 405,50 385,80 360,110 290,142 350,172 380,240 410,340 441,400"],
+  ["rear_delts", "255,135 288,142 315,162 255,245 205,275 190,240 195,190 225,150"],
+  ["rhomboids", "315,168 350,172 380,240 400,325 340,280 265,245"],
+  ["lats", "265,248 340,280 400,330 438,402 425,455 380,480 320,440 290,360 280,300"],
+  ["lower_back", "322,443 380,482 425,458 441,600 395,560 300,545 325,490"],
+  ["triceps", "255,252 278,300 262,390 215,455 185,470 178,420 190,340 205,280"],
+  ["forearms", "168,432 185,474 222,462 225,500 205,560 170,620 135,680 110,718 66,708 80,630 92,560 115,500 140,460"],
+  ["glutes", "305,550 365,565 438,615 440,735 390,772 320,772 280,740 255,715 280,625 290,575"],
+  ["hamstrings", "292,776 400,776 418,850 420,950 400,1050 360,1085 330,1060 300,950 298,840"],
+  ["adductors", "405,776 438,750 444,850 437,925 422,945 420,850"],
+  ["calves", "285,1138 318,1118 350,1175 378,1122 400,1140 398,1198 280,1198"],
+];
+
 type Part = { region: Region; d: string; clip?: "upper" | "middle" | "lower" };
 const largest = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).length;
 
@@ -61,12 +75,11 @@ const decorOf = (side: Record<string, string[]>, slugs: string[]) => slugs.flatM
 const backDecorSlugs = ["neck", "head", "hair", "hands", "feet", "ankles", "knees", "obliques"];
 
 const maleBack = { viewBox: "724 0 724 1448", x: 724, split: 392, parts: backParts(bodyPaths.back), decor: decorOf(bodyPaths.back, backDecorSlugs), outline: bodyPaths.outline.back };
-const femaleBack = { viewBox: "756 0 774 1448", x: 756, split: 345, parts: backParts(femalePaths.back), decor: decorOf(femalePaths.back, backDecorSlugs), outline: "" };
 
 export const frontRegions: Region[] = ["traps", "front_delts", "side_delts", "upper_chest", "mid_chest", "lower_chest", "biceps", "triceps", "forearms", "abs", "obliques", "quads", "adductors", "calves"];
 export const backRegions: Region[] = ["traps", "rear_delts", "rhomboids", "lats", "lower_back", "triceps", "forearms", "glutes", "adductors", "hamstrings", "calves"];
 
-const mirror = (points: string) => points.split(" ").map((pair) => { const [x, y] = pair.split(",").map(Number); return `${896 - x!},${y}`; }).join(" ");
+const mirror = (points: string, width = 896) => points.split(" ").map((pair) => { const [x, y] = pair.split(",").map(Number); return `${width - x!},${y}`; }).join(" ");
 
 export function MuscleMap({ female = false, stats, selected, onSelect, t }: { female?: boolean; stats: Record<Region, MuscleStat>; selected: Region | null; onSelect: (region: Region) => void; t: (key: string) => string }) {
   const [side, setSide] = useState<"front" | "back">(selected && !frontRegions.includes(selected) ? "back" : "front");
@@ -80,7 +93,6 @@ export function MuscleMap({ female = false, stats, selected, onSelect, t }: { fe
     onKeyDown: (event: React.KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(region); } },
   });
   const list = side === "front" ? frontRegions : backRegions;
-  const back = female ? femaleBack : maleBack;
   const regionPaths = (parts: Part[], region: Region) => parts.filter((part) => part.region === region).map((part, index) => <path key={index} d={part.d} clipPath={part.clip ? `url(#${clipId}-${part.clip})` : undefined}/>);
   return <div className="muscle-map">
     <div className="map-switch" role="group" aria-label={t("muscle.view")}>{(["front", "back"] as const).map((value) => <button type="button" key={value} className={side === value ? "on" : ""} aria-pressed={side === value} onClick={() => setSide(value)}>{t(`muscle.${value}`)}</button>)}</div>
@@ -92,12 +104,18 @@ export function MuscleMap({ female = false, stats, selected, onSelect, t }: { fe
           <g {...attributes("abs")}><title>{t("muscle.abs")}</title><polygon points={female ? femaleAbs : frontAbs}/></g>
         </svg>
       )}
-      {side === "back" && (
-        <svg viewBox={back.viewBox} key="back" className="back-body">
-          <defs><clipPath id={`${clipId}-upper`}><rect x={back.x} y="0" width="774" height={back.split}/></clipPath><clipPath id={`${clipId}-lower`}><rect x={back.x} y={back.split} width="774" height={1448 - back.split}/></clipPath></defs>
-          {back.outline && <path className="body-outline" d={back.outline}/>}
-          {back.decor.map((d, index) => <path key={index} className="body-decor" d={d}/>)}
-          {backRegions.map((region) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title>{regionPaths(back.parts, region)}</g>)}
+      {side === "back" && female && (
+        <svg viewBox="0 0 896 1200" key="female-back">
+          <image href="/anatomy/back-female.jpg" width="896" height="1200"/>
+          {femaleBackHalf.map(([region, points]) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title><polygon points={points}/><polygon points={mirror(points, 886)}/></g>)}
+        </svg>
+      )}
+      {side === "back" && !female && (
+        <svg viewBox={maleBack.viewBox} key="back" className="back-body">
+          <defs><clipPath id={`${clipId}-upper`}><rect x={maleBack.x} y="0" width="774" height={maleBack.split}/></clipPath><clipPath id={`${clipId}-lower`}><rect x={maleBack.x} y={maleBack.split} width="774" height={1448 - maleBack.split}/></clipPath></defs>
+          {maleBack.outline && <path className="body-outline" d={maleBack.outline}/>}
+          {maleBack.decor.map((d, index) => <path key={index} className="body-decor" d={d}/>)}
+          {backRegions.map((region) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title>{regionPaths(maleBack.parts, region)}</g>)}
         </svg>
       )}
     </div>
