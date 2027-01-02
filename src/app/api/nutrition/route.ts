@@ -66,6 +66,47 @@ export async function POST(request: Request) {
   }
 }
 
+const updateSchema = mealSchema.extend({
+  id: z.string().uuid(),
+  items: z.array(mealSchema.shape.items.element.extend({ id: z.string().uuid().optional() })).min(1).max(20),
+});
+
+/** Edits a saved meal: changed foods are updated, new ones added, removed ones deleted. The time it was eaten stays. */
+export async function PATCH(request: Request) {
+  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "Complete each food and nutrition field with a valid value." }, { status: 400 });
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return Response.json({ error: "Sign in before editing a meal." }, { status: 401 });
+    const { id, name, items } = parsed.data;
+    const existing = await supabase.from("meal_items").select("id").eq("meal_id", id).eq("user_id", user.id);
+    if (existing.error) throw existing.error;
+    const meal = await supabase.from("meals").update({ name }).eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
+    if (meal.error) throw meal.error;
+    if (!meal.data) return Response.json({ error: "Meal not found." }, { status: 404 });
+    const known = new Set((existing.data ?? []).map((row) => row.id));
+    const kept = new Set<string>();
+    // Writes come before deletes, so a failure never leaves the meal without its food.
+    for (const { id: itemId, ...item } of items) {
+      if (itemId && known.has(itemId)) {
+        kept.add(itemId);
+        const updated = await supabase.from("meal_items").update(item).eq("id", itemId).eq("meal_id", id).eq("user_id", user.id);
+        if (updated.error) throw updated.error;
+      } else {
+        const inserted = await supabase.from("meal_items").insert({ ...item, user_id: user.id, meal_id: id });
+        if (inserted.error) throw inserted.error;
+      }
+    }
+    const removed = [...known].filter((itemId) => !kept.has(itemId));
+    if (removed.length) {
+      const deleted = await supabase.from("meal_items").delete().in("id", removed).eq("meal_id", id).eq("user_id", user.id);
+      if (deleted.error) throw deleted.error;
+    }
+    return Response.json({ id });
+  } catch { return Response.json({ error: "Meal could not be saved." }, { status: 500 }); }
+}
+
 export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!z.string().uuid().safeParse(id).success) return Response.json({ error: "Meal id is invalid." }, { status: 400 });

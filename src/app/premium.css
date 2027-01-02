@@ -340,3 +340,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 
 .coach-deep { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin: 0 0 6px 4px; font-size: 12px; color: #9aa3b5; cursor: pointer; }
 .coach-deep input { width: 18px; height: 18px; margin: 0; accent-color: #e6b968; }
+
+.record-actions { display: flex; gap: 6px; }
+.meal-form { scroll-margin-top: 84px; }
+.meal-editing { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #e6b968; font-size: 13px; }
