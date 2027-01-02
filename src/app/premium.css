@@ -117,14 +117,11 @@ h1, h2, h3 { font-family: var(--font-display); }
 .map-stage svg { display: block; width: 100%; max-height: 640px; margin: 0 auto; }
 .muscle { cursor: pointer; outline: none; }
 .muscle polygon, .muscle path { fill: transparent; stroke: transparent; stroke-width: 2; transition: fill .2s, stroke .2s; }
-.back-body .muscle path { fill: #252b39; stroke: #c9a45f; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
-.back-body .body-decor { fill: #1a1f2b; }
-.back-body .body-outline { fill: none; stroke: #5e6678; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.muscle.status-ready polygon, .back-body .muscle.status-ready path { fill: rgb(74 222 128 / 34%); }
-.muscle.status-partial polygon, .back-body .muscle.status-partial path { fill: rgb(250 204 21 / 36%); }
-.muscle.status-fatigued polygon, .back-body .muscle.status-fatigued path { fill: rgb(248 113 113 / 42%); }
-.muscle:hover polygon, .muscle:focus-visible polygon, .back-body .muscle:hover path, .back-body .muscle:focus-visible path { fill: rgb(230 185 104 / 35%); stroke: #e6b968; }
-.muscle.selected polygon, .back-body .muscle.selected path { fill: rgb(230 185 104 / 55%); stroke: #ffdea8; }
+.muscle.status-ready polygon { fill: rgb(74 222 128 / 34%); }
+.muscle.status-partial polygon { fill: rgb(250 204 21 / 36%); }
+.muscle.status-fatigued polygon { fill: rgb(248 113 113 / 42%); }
+.muscle:hover polygon, .muscle:focus-visible polygon { fill: rgb(230 185 104 / 35%); stroke: #e6b968; }
+.muscle.selected polygon { fill: rgb(230 185 104 / 55%); stroke: #ffdea8; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; font-size: 12px; color: #9aa3b5; }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; background: #5e6678; }

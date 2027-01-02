@@ -1,7 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
-import { bodyPaths } from "@/lib/anatomy/paths";
+import { useState } from "react";
 import type { MuscleStat } from "@/lib/coach-engine";
 import type { Region } from "@/lib/muscles";
 
@@ -56,34 +55,35 @@ const femaleBackHalf: [Region, string][] = [
   ["calves", "285,1138 318,1118 350,1175 378,1122 400,1140 398,1198 280,1198"],
 ];
 
-type Part = { region: Region; d: string; clip?: "upper" | "middle" | "lower" };
-const largest = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).length;
+// And for public/anatomy/back.jpg (896×1200), mirrored at the spine, x=449.
+const backHalf: [Region, string][] = [
+  ["traps", "447,80 397,85 387,110 353,130 300,157 263,180 277,203 320,212 360,230 367,240 383,330 448,450"],
+  ["rear_delts", "260,180 277,203 320,212 355,229 330,232 290,250 263,285 240,295 180,320 170,290 173,253 197,213 233,187"],
+  ["rhomboids", "323,233 362,233 380,300 383,333 363,350 317,357 270,337 263,300 290,253"],
+  ["lats", "270,343 317,358 367,350 383,337 446,452 400,500 360,556 317,513 300,477 280,417 268,367"],
+  ["lower_back", "318,515 360,557 400,500 446,458 447,653 367,608 313,610 308,560"],
+  ["triceps", "173,323 240,297 260,293 267,367 253,430 227,473 180,513 147,500 140,417 150,360"],
+  ["forearms", "133,480 180,530 207,515 200,560 180,620 160,680 147,728 100,726 98,650 96,600 100,560 117,515"],
+  ["glutes", "320,617 370,613 447,657 447,790 420,813 357,832 320,820 297,787 297,757 283,740 300,677 317,630"],
+  ["hamstrings", "320,840 353,832 393,830 405,828 420,900 430,970 400,1060 396,1140 347,1127 300,1137 297,1060 297,893 313,850"],
+  ["adductors", "405,828 428,815 438,860 436,950 430,970 420,900"],
+  ["calves", "300,1140 345,1128 396,1150 395,1198 292,1198"],
+];
 
-// Back view of either figure. `split` is the height where the trapezius outline turns into the rhomboids.
-function backParts(back: Record<string, string[]>): Part[] {
-  // The two longest upper-back outlines are the lats; the rest sit between the shoulder blades.
-  const upperBack = [...(back["upper-back"] ?? [])].sort((a, b) => largest(b) - largest(a));
-  const lats = [upperBack[0], upperBack[1]].filter(Boolean) as string[];
-  return [
-    ...(back.trapezius ?? []).flatMap((d): Part[] => [{ region: "traps", d, clip: "upper" }, { region: "rhomboids", d, clip: "lower" }]),
-    ...upperBack.map((d): Part => ({ region: lats.includes(d) ? "lats" : "rhomboids", d })),
-    ...([["deltoids", "rear_delts"], ["triceps", "triceps"], ["forearm", "forearms"], ["lower-back", "lower_back"], ["gluteal", "glutes"], ["hamstring", "hamstrings"], ["adductors", "adductors"], ["calves", "calves"]] as const)
-      .flatMap(([slug, region]) => (back[slug] ?? []).map((d): Part => ({ region, d }))),
-  ];
-}
-const decorOf = (side: Record<string, string[]>, slugs: string[]) => slugs.flatMap((slug) => side[slug] ?? []);
-const backDecorSlugs = ["neck", "head", "hair", "hands", "feet", "ankles", "knees", "obliques"];
-
-const maleBack = { viewBox: "724 0 724 1448", x: 724, split: 392, parts: backParts(bodyPaths.back), decor: decorOf(bodyPaths.back, backDecorSlugs), outline: bodyPaths.outline.back };
+type View = { image: string; half: [Region, string][]; width: number; abs?: string };
+// `width` is twice the figure's centre line, which is what the left half is mirrored around.
+const views: Record<"male" | "female", Record<"front" | "back", View>> = {
+  male: { front: { image: "/anatomy/front.jpg", half: frontHalf, width: 896, abs: frontAbs }, back: { image: "/anatomy/back.jpg", half: backHalf, width: 898 } },
+  female: { front: { image: "/anatomy/front-female.jpg", half: femaleFrontHalf, width: 896, abs: femaleAbs }, back: { image: "/anatomy/back-female.jpg", half: femaleBackHalf, width: 886 } },
+};
 
 export const frontRegions: Region[] = ["traps", "front_delts", "side_delts", "upper_chest", "mid_chest", "lower_chest", "biceps", "triceps", "forearms", "abs", "obliques", "quads", "adductors", "calves"];
 export const backRegions: Region[] = ["traps", "rear_delts", "rhomboids", "lats", "lower_back", "triceps", "forearms", "glutes", "adductors", "hamstrings", "calves"];
 
-const mirror = (points: string, width = 896) => points.split(" ").map((pair) => { const [x, y] = pair.split(",").map(Number); return `${width - x!},${y}`; }).join(" ");
+const mirror = (points: string, width: number) => points.split(" ").map((pair) => { const [x, y] = pair.split(",").map(Number); return `${width - x!},${y}`; }).join(" ");
 
 export function MuscleMap({ female = false, stats, selected, onSelect, t }: { female?: boolean; stats: Record<Region, MuscleStat>; selected: Region | null; onSelect: (region: Region) => void; t: (key: string) => string }) {
   const [side, setSide] = useState<"front" | "back">(selected && !frontRegions.includes(selected) ? "back" : "front");
-  const clipId = useId();
   const attributes = (region: Region) => ({
     className: `muscle status-${stats[region].status} ${selected === region ? "selected" : ""}`,
     "data-region": region,
@@ -93,31 +93,15 @@ export function MuscleMap({ female = false, stats, selected, onSelect, t }: { fe
     onKeyDown: (event: React.KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(region); } },
   });
   const list = side === "front" ? frontRegions : backRegions;
-  const regionPaths = (parts: Part[], region: Region) => parts.filter((part) => part.region === region).map((part, index) => <path key={index} d={part.d} clipPath={part.clip ? `url(#${clipId}-${part.clip})` : undefined}/>);
+  const view = views[female ? "female" : "male"][side];
   return <div className="muscle-map">
     <div className="map-switch" role="group" aria-label={t("muscle.view")}>{(["front", "back"] as const).map((value) => <button type="button" key={value} className={side === value ? "on" : ""} aria-pressed={side === value} onClick={() => setSide(value)}>{t(`muscle.${value}`)}</button>)}</div>
     <div className="map-stage">
-      {side === "front" && (
-        <svg viewBox="0 0 896 1200" key="front">
-          <image href={female ? "/anatomy/front-female.jpg" : "/anatomy/front.jpg"} width="896" height="1200"/>
-          {(female ? femaleFrontHalf : frontHalf).map(([region, points]) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title><polygon points={points}/><polygon points={mirror(points)}/></g>)}
-          <g {...attributes("abs")}><title>{t("muscle.abs")}</title><polygon points={female ? femaleAbs : frontAbs}/></g>
-        </svg>
-      )}
-      {side === "back" && female && (
-        <svg viewBox="0 0 896 1200" key="female-back">
-          <image href="/anatomy/back-female.jpg" width="896" height="1200"/>
-          {femaleBackHalf.map(([region, points]) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title><polygon points={points}/><polygon points={mirror(points, 886)}/></g>)}
-        </svg>
-      )}
-      {side === "back" && !female && (
-        <svg viewBox={maleBack.viewBox} key="back" className="back-body">
-          <defs><clipPath id={`${clipId}-upper`}><rect x={maleBack.x} y="0" width="774" height={maleBack.split}/></clipPath><clipPath id={`${clipId}-lower`}><rect x={maleBack.x} y={maleBack.split} width="774" height={1448 - maleBack.split}/></clipPath></defs>
-          {maleBack.outline && <path className="body-outline" d={maleBack.outline}/>}
-          {maleBack.decor.map((d, index) => <path key={index} className="body-decor" d={d}/>)}
-          {backRegions.map((region) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title>{regionPaths(maleBack.parts, region)}</g>)}
-        </svg>
-      )}
+      <svg viewBox="0 0 896 1200" key={view.image}>
+        <image href={view.image} width="896" height="1200"/>
+        {view.half.map(([region, points]) => <g key={region} {...attributes(region)}><title>{t(`muscle.${region}`)}</title><polygon points={points}/><polygon points={mirror(points, view.width)}/></g>)}
+        {view.abs && <g {...attributes("abs")}><title>{t("muscle.abs")}</title><polygon points={view.abs}/></g>}
+      </svg>
     </div>
     <div className="map-legend">{(["ready", "partial", "fatigued", "none"] as const).map((status) => <span key={status}><i className={`dot status-${status}`}/>{t(`muscle.status.${status}`)}</span>)}</div>
     <div className="muscle-chips">{list.map((region) => <button type="button" key={region} className={selected === region ? "on" : ""} onClick={() => onSelect(region)}><i className={`dot status-${stats[region].status}`}/>{t(`muscle.${region}`)}</button>)}</div>
