@@ -16,6 +16,7 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
   const [conversations, setConversations] = useState<Conversation[]>([]); const [selected, setSelected] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]); const [text, setText] = useState("");
   const [consented, setConsented] = useState(false); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const [deep, setDeep] = useState(false);
   const [conversationLoading, setConversationLoading] = useState(false);
   const [applying, setApplying] = useState<string | null>(null); const [savedSuggestion, setSavedSuggestion] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -53,7 +54,7 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
     setMessages((current) => [...current, optimistic]); setText("");
     if (compose.current) compose.current.style.height = "auto";
     try {
-      const response = await fetch("/api/ai/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, conversation_id: selected, day: localDayBounds() }) });
+      const response = await fetch("/api/ai/coach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, conversation_id: selected, day: localDayBounds(), language, deep }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.code === "ai_consent_required" ? t("coach.consentRequired") : data.error || t("coach.sendError"));
       setSelected(data.conversation_id);
@@ -110,7 +111,7 @@ export function CoachSection({ t }: { t: (key: string) => string }) {
       {!loading && !conversationLoading && messages.length > 0 && <div className="coach-quick-actions compact">{quickActions.map(({ key, icon: Icon }) => <button type="button" key={key} disabled={!consented || busy} onClick={() => void sendMessage(t(`coach.prompt.${key}`))}><Icon size={14}/>{t(`coach.quick.${key}`)}</button>)}</div>}
       {canClose && current && !conversationLoading && <div className="chat-state">{current.closed_at && <span>{t("coach.closedNote")}</span>}<button type="button" className="secondary-button" disabled={busy} onClick={() => void setClosed(current.id, !current.closed_at)}>{current.closed_at ? <ArchiveRestore size={15}/> : <Archive size={15}/>}{t(current.closed_at ? "coach.reopen" : "coach.close")}</button></div>}
       {error && <div className="chat-error" role="alert">{error}</div>}
-      <form className="chat-compose" onSubmit={send}><div className="chat-compose-shell"><textarea ref={compose} rows={1} value={text} onChange={(event) => { setText(event.target.value); event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 150)}px`; }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!busy && text.trim()) void sendMessage(); } }} maxLength={3000} aria-label={t("coach.messageHint")} placeholder={t("coach.messageHint")} disabled={busy || loading || conversationLoading || !consented}/><button disabled={busy || loading || conversationLoading || !consented || !text.trim()} aria-label={t("coach.send")}>{busy ? <LoaderCircle className="spin" size={18}/> : <Send size={18}/>}</button></div><small>{t("coach.disclaimer")}</small></form>
+      <form className="chat-compose" onSubmit={send}><label className="coach-deep"><input type="checkbox" checked={deep} onChange={(event) => setDeep(event.target.checked)}/>{t("coach.deep")}</label><div className="chat-compose-shell"><textarea ref={compose} rows={1} value={text} onChange={(event) => { setText(event.target.value); event.currentTarget.style.height = "auto"; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 150)}px`; }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!busy && text.trim()) void sendMessage(); } }} maxLength={3000} aria-label={t("coach.messageHint")} placeholder={t("coach.messageHint")} disabled={busy || loading || conversationLoading || !consented}/><button disabled={busy || loading || conversationLoading || !consented || !text.trim()} aria-label={t("coach.send")}>{busy ? <LoaderCircle className="spin" size={18}/> : <Send size={18}/>}</button></div><small>{t("coach.disclaimer")}</small></form>
     </section></div>;
 }
 
