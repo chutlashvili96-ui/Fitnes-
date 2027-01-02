@@ -10,7 +10,7 @@ import { groupOf, type Region } from "@/lib/muscles";
 import { localDateString } from "@/lib/local-date";
 
 type Session = EngineSession & { id: string; workouts: { title: string } | { title: string }[] | null };
-type Data = { sessions: Session[]; active: Session | null; profile: EngineProfile; checkIn: CheckIn };
+type Data = { sessions: Session[]; active: Session | null; profile: EngineProfile; checkIn: CheckIn; planned: { id: string; title: string; scheduled_for: string | null }[] };
 type Targets = { calories: number | null; protein_g: number | null; carbs_g?: number | null; fat_g?: number | null } | null;
 
 export function TrainingHome({ mode, t, locale, language, greeting = "", targets = null, onNavigate }: { mode: "home" | "muscles"; t: (key: string) => string; locale: string; language: string; greeting?: string; targets?: Targets; onNavigate: (section: "Workout" | "Nutrition" | "Profile" | "AI Coach") => void }) {
@@ -30,11 +30,13 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
     setFailed(false);
     try {
       const [sessionResponse, profileResponse, recoveryResponse] = await Promise.all([fetch("/api/workout-sessions"), fetch("/api/profile"), fetch("/api/recovery")]);
+      const workoutResponse = await fetch("/api/workouts");
+      const planned = workoutResponse.ok ? (await workoutResponse.json() as { workouts: Data["planned"] }).workouts : [];
       if (!sessionResponse.ok || (!profileResponse.ok && profileResponse.status !== 404)) throw new Error();
       const sessions = await sessionResponse.json() as { sessions: Session[]; active: Session | null };
       const profile = profileResponse.ok ? (await profileResponse.json() as { profile: EngineProfile }).profile : {};
       const recovery = recoveryResponse.ok ? (await recoveryResponse.json() as { entries: NonNullable<CheckIn>[] }).entries[0] : null;
-      setData({ sessions: sessions.sessions, active: sessions.active, profile, checkIn: recovery });
+      setData({ sessions: sessions.sessions, active: sessions.active, profile, checkIn: recovery, planned });
     } catch { setFailed(true); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -100,6 +102,14 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
     } catch { setMessage(t("ai.startFailed")); }
     finally { setBusy(""); }
   }
+  async function startPlanned(id: string) {
+    setBusy("start"); setMessage("");
+    try {
+      const response = await fetch("/api/workout-sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workout_id: id }) });
+      if (response.ok) onNavigate("Workout"); else setMessage(t(response.status === 409 ? "ai.activeExists" : "ai.startFailed"));
+    } catch { setMessage(t("ai.startFailed")); }
+    finally { setBusy(""); }
+  }
   async function refine() {
     if (!selected) return;
     setBusy("ai"); setMessage("");
@@ -122,6 +132,11 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
   const recent = data.sessions.filter((session) => session.completed_at && session.workout_sets.length).slice(0, 4);
 
   const resume = data.active && <button type="button" className="resume-bar" onClick={() => onNavigate("Workout")}><Play size={16}/>{t("ai.resume")}<ArrowRight size={16}/></button>;
+  const trainedIds = new Set(data.sessions.filter((session) => session.completed_at).map((session) => (session as Session & { workout_id?: string }).workout_id));
+  const todays = data.planned.filter((workout) => workout.scheduled_for === localDateString() && !trainedIds.has(workout.id));
+  // Once something is on the calendar, the week shows that instead of the automatic suggestion.
+  const upcoming = Array.from({ length: 7 }, (_, offset) => { const date = localDateString(new Date(Date.now() + offset * 86400000)); return { offset, title: data.planned.find((workout) => workout.scheduled_for === date)?.title ?? null }; });
+  const calendarWeek = upcoming.some((entry) => entry.title) ? upcoming : null;
   const planColumn = (
       <section className="plan-column" ref={panel} aria-live="polite">
         {selected && <button type="button" className="back-today" onClick={() => showDay(null)}>← {t("ai.today")}</button>}
@@ -172,9 +187,10 @@ export function TrainingHome({ mode, t, locale, language, greeting = "", targets
     <header className="home-head"><div><h1>{greeting}</h1><p>{new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(new Date())}</p></div><span className="streak"><Flame size={16}/><b>{weekStreak(data.sessions)}</b> {t("home.streak")}</span></header>
     {resume}
     <TodayStats targets={targets} weightKg={Number((data.profile as { current_weight_kg?: number | null }).current_weight_kg) || null} t={t} locale={locale} onNavigate={onNavigate}/>
-    {planColumn}
+    {todays.map((workout) => <section className="home-block planned-today" key={workout.id}><span><small>{t("cal.today")}</small><b>{workout.title}</b></span><button type="button" className="start-button" disabled={Boolean(busy) || Boolean(data.active)} onClick={() => void startPlanned(workout.id)}><Play size={16}/>{t("ai.start")}</button></section>)}
+    {(todays.length === 0 || day) && planColumn}
 
-    <section className="home-block"><h3>{t("home.week")}</h3><div className="week-strip">{view.week.map((entry) => <button type="button" key={entry.offset} disabled={!entry.day} className={`${entry.day ? "train" : ""} ${entry.offset === 0 ? "today" : ""}`} onClick={() => showDay(entry.offset === 0 ? null : entry.day)}><span>{dayName(entry.offset)}</span><b>{entry.day ? t(`ai.day.${entry.day}`) : t("home.restDay")}</b></button>)}</div></section>
+    <section className="home-block"><h3>{t("home.week")}</h3><div className="week-strip">{calendarWeek ? calendarWeek.map((entry) => <button type="button" key={entry.offset} disabled={!entry.title} className={`${entry.title ? "train" : ""} ${entry.offset === 0 ? "today" : ""}`} onClick={() => onNavigate("Workout")}><span>{dayName(entry.offset)}</span><b>{entry.title ?? t("home.restDay")}</b></button>) : view.week.map((entry) => <button type="button" key={entry.offset} disabled={!entry.day} className={`${entry.day ? "train" : ""} ${entry.offset === 0 ? "today" : ""}`} onClick={() => showDay(entry.offset === 0 ? null : entry.day)}><span>{dayName(entry.offset)}</span><b>{entry.day ? t(`ai.day.${entry.day}`) : t("home.restDay")}</b></button>)}</div></section>
 
     <div className="home-columns">
       <section className="home-block"><h3>{t("home.advice")}</h3>{lapsed.length === 0 && heavy.length === 0 ? <p>{recent.length ? t("home.balanced") : t("home.adviceEmpty")}</p> : <>{lapsed.length > 0 && <p>{t("home.neglected")} {lapsed.slice(0, 4).map((group) => t(`muscle.${group}`)).join(", ")}</p>}{heavy.length > 0 && <p>{t("home.excess")} {heavy.map((group) => t(`muscle.${group}`)).join(", ")}</p>}</>}<button type="button" className="text-link" onClick={() => onNavigate("AI Coach")}>{t("coach.chatTitle")} <ArrowRight size={14}/></button></section>

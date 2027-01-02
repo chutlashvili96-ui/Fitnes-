@@ -22,7 +22,7 @@ export async function GET() {
   try {
     const session = await context();
     if (!session) return unauthorized();
-    const { data, error } = await session.supabase.from("workout_plans").select("id,title,goal,created_at").eq("user_id", session.user.id).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await session.supabase.from("workout_plans").select("id,title,goal,created_at").eq("user_id", session.user.id).eq("status", "active").in("goal", ids).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (error) throw error;
     return Response.json({ active: data });
   } catch { return Response.json({ error: "Programs could not be loaded." }, { status: 500 }); }

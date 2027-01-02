@@ -5,6 +5,7 @@ import { Activity, CalendarDays, CheckCircle2, Dumbbell, LoaderCircle, Pencil, P
 import { DeleteConfirmDialog } from "@/components/dashboard/delete-confirm-dialog";
 import { ExerciseHelp } from "@/components/muscle/plan-list";
 import { suggestWeight } from "@/lib/coach-engine";
+import { CalendarPanel } from "@/components/muscle/calendar-panel";
 import { ProgramsPanel } from "@/components/muscle/programs-panel";
 import { alternatives, restAfter, setExerciseName } from "@/lib/training";
 import { TrainingHome } from "@/components/muscle/training-home";
@@ -21,7 +22,7 @@ type SessionHistory = Session & { workouts: { title: string } | null };
 
 const emptyRow: ExerciseDraft = { exercise_id: "", exercise_name: "", superset_group: "", target_sets: "3", target_reps: "8–12", rest_seconds: "90", technique: "" };
 
-type Tab = "muscles" | "mine" | "programs";
+type Tab = "muscles" | "calendar" | "mine" | "programs";
 
 export function WorkoutSection({ t, onNavigate }: { t: (key: string) => string; onNavigate: (section: "Nutrition" | "Profile" | "AI Coach") => void }) {
   const { language } = useLanguage();
@@ -125,11 +126,12 @@ export function WorkoutSection({ t, onNavigate }: { t: (key: string) => string; 
   async function openSession() { await load(); setTab("mine"); window.scrollTo({ top: 0 }); }
 
   return <>
-    <div className="segmented" role="tablist" aria-label={t("nav.workout")}>{(["muscles", "mine", "programs"] as const).map((value) => <button type="button" role="tab" key={value} aria-selected={tab === value} className={tab === value ? "on" : ""} onClick={() => setTab(value)}>{t(`workout.tab.${value}`)}</button>)}</div>
+    <div className="segmented" role="tablist" aria-label={t("nav.workout")}>{(["muscles", "calendar", "mine", "programs"] as const).map((value) => <button type="button" role="tab" key={value} aria-selected={tab === value} className={tab === value ? "on" : ""} onClick={() => setTab(value)}>{t(`workout.tab.${value}`)}</button>)}</div>
     {tab === "muscles" && <div className="workout-muscles">
       <TrainingHome mode="muscles" t={t} locale={locale} language={language} onNavigate={(section) => { if (section === "Workout") void openSession(); else onNavigate(section); }}/>
       <RecoveryCheckIn t={t}/>
     </div>}
+    {tab === "calendar" && <>{error && <p className="form-error workout-error">{error}</p>}<CalendarPanel workouts={workouts} doneIds={new Set(history.map((session) => session.workout_id))} busy={busy || Boolean(activeSession)} onStart={(id) => { void start(id).then(() => setTab("mine")); }} onDelete={setDeleteWorkoutId} onSaved={load} t={t} locale={locale}/></>}
     {tab === "programs" && <ProgramsPanel sessions={history} onStarted={async () => { await load(); }} t={t}/>}
     {tab === "mine" && <div className="records-layout">
     {activeSession && workouts.find((workout) => workout.id === activeSession.workout_id) && <div className="active-session-wrap"><ActiveSession session={activeSession} workout={workouts.find((workout) => workout.id === activeSession.workout_id)!} history={history} logSet={logSet} removeSet={removeSet} finish={finishSession} busy={busy} t={t}/></div>}

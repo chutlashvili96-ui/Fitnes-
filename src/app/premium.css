@@ -298,3 +298,45 @@ h1, h2, h3 { font-family: var(--font-display); }
 @media (max-width: 700px) {
   :root :is(input, textarea, select), :root[data-theme="dark"] .coach-chat .chat-compose-shell textarea { font-size: 16px !important; }
 }
+
+/* Calendar and multi-day planner */
+.calendar-panel { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.calendar-card { min-width: 0; padding: 16px; border-radius: 22px; border: 1px solid rgb(255 255 255 / 9%); background: #12161f; }
+.calendar-card h2 { margin: 0; font-size: 18px; text-transform: capitalize; }
+.calendar-card > p { margin: 6px 0 14px; color: #9aa3b5; font-size: 13px; }
+.calendar-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.calendar-card header button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; border: 1px solid rgb(255 255 255 / 12%); background: none; color: inherit; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.calendar-weekday { color: #7f889b; font-size: 11px; padding-bottom: 4px; }
+.calendar-grid button { min-height: 42px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; border: 1px solid transparent; background: none; color: #cbd2df; font-size: 13px; }
+.calendar-grid button i { width: 6px; height: 6px; border-radius: 50%; }
+.calendar-grid button.planned { background: rgb(230 185 104 / 12%); }
+.calendar-grid button.planned i { background: #e6b968; }
+.calendar-grid button.done i { background: #4ade80; }
+.calendar-grid button.today { border-color: rgb(255 255 255 / 30%); }
+.calendar-grid button.on { border-color: #e6b968; color: #fff; font-weight: 800; }
+.calendar-day { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 9%); }
+.calendar-day > p { color: #9aa3b5; font-size: 13px; }
+.calendar-day article + article { margin-top: 14px; }
+.calendar-day article > div:first-child { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.calendar-day h3 { margin: 6px 0; font-size: 15px; }
+.calendar-day em { color: #4ade80; font-style: normal; font-size: 12px; }
+.calendar-day ol, .schedule-preview ol { margin: 6px 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.calendar-day small, .schedule-preview small { color: #9aa3b5; }
+.calendar-actions { display: flex; gap: 8px; }
+.calendar-actions .start-button { flex: 1; }
+.schedule-planner { display: grid; gap: 10px; min-width: 0; }
+.schedule-planner .segmented { margin: 0; }
+.weekday-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.weekday-picker button { min-height: 42px; padding: 0; border-radius: 12px; border: 1px solid rgb(255 255 255 / 12%); background: none; color: #9aa3b5; font-size: 12px; font-weight: 700; overflow: hidden; }
+.weekday-picker button.on { background: #e6b968; border-color: #e6b968; color: #1c1300; }
+.schedule-preview { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.schedule-preview > li { border-radius: 14px; border: 1px solid rgb(255 255 255 / 9%); padding: 0 12px; }
+.schedule-preview summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 10px 0; cursor: pointer; font-size: 13px; }
+.schedule-preview summary span { color: #9aa3b5; text-transform: capitalize; }
+.schedule-replace { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: #9aa3b5; }
+.schedule-replace input { width: 18px; height: 18px; flex: none; }
+.planned-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.planned-today span { display: grid; }
+.planned-today small { color: #9aa3b5; }
+@media (max-width: 600px) { .segmented button { font-size: 12px; } }

@@ -40,9 +40,11 @@ export async function GET() {
     if (!context) return Response.json({ error: "Sign in to view workouts." }, { status: 401 });
     const { data, error } = await context.supabase.from("workouts")
       .select("id,title,scheduled_for,notes,created_at,workout_exercises(*)")
-      .eq("user_id", context.user.id).order("scheduled_for", { ascending: true, nullsFirst: false }).limit(100);
+      .eq("user_id", context.user.id).order("scheduled_for", { ascending: false, nullsFirst: true }).limit(300);
     if (error) throw error;
-    return Response.json({ workouts: data ?? [] });
+    // The newest 300 are read, then shown oldest date first as before.
+    const dated = (data ?? []).filter((row) => row.scheduled_for).reverse();
+    return Response.json({ workouts: [...dated, ...(data ?? []).filter((row) => !row.scheduled_for)] });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
     const code = /not configured/i.test(message) ? "supabase_not_configured" : /relation .* does not exist|schema cache/i.test(message) ? "database_migration_missing" : "workouts_unavailable";
